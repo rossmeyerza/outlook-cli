@@ -6,6 +6,7 @@ import json
 import logging
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 from rich import box
@@ -13,8 +14,9 @@ from rich.console import Console
 from rich.table import Table
 
 from .. import config
-from ..errors import OutlookAPIError
-from ..links import looks_like_share_url
+from ..errors import CliError, OutlookAPIError
+from ..file_copy import DEFAULT_COPY_TIMEOUT, validate_copy_timeout
+from ..links import ONEDRIVE_HOSTS, SHAREPOINT_HOSTS, looks_like_share_url
 from ..outlook_client import OutlookClient
 from ..parser import add_output_args
 from ..progress import spinner
@@ -695,6 +697,94 @@ def cmd_files_move(args) -> None:
         gc.close()
 
 
+def _copy_uses_url(ref: str) -> bool:
+    if "://" not in ref:
+        if "\\" in ref or any(part in {".", ".."} for part in ref.split("/")):
+            raise ValueError("Use a path relative to the drive without dot segments or backslashes.")
+        return False
+    parts = urlsplit(ref)
+    host = parts.hostname or ""
+    if (parts.scheme != "https" or parts.username is not None or parts.port not in {None, 443}
+            or not any(host == domain or host.endswith(f".{domain}") for domain in SHAREPOINT_HOSTS + ONEDRIVE_HOSTS)):
+        raise ValueError("Use a SharePoint or OneDrive HTTPS URL.")
+    return True
+
+
+def _copy_source(gc: OutlookClient, path: str, site: str | None, library: str | None) -> tuple[str, dict]:
+    if _copy_uses_url(path):
+        if site or library:
+            raise ValueError("A source URL identifies its own site and library. Omit site and library.")
+        item = gc.get_share_drive_item(path)
+    elif site:
+        drive, item = _find_sp_item_by_path(gc, site, path, library)
+        return drive["id"], item
+    else:
+        if library:
+            raise ValueError("A library requires an explicit SharePoint site.")
+        item = _find_od_item(gc, path)
+    drive_id = (item.get("parentReference") or {}).get("driveId")
+    if not drive_id:
+        raise ValueError("Graph did not identify the source drive.")
+    return drive_id, item
+
+
+def plan_file_copy(gc: OutlookClient, path: str, dest: str | None, name: str | None,
+                   site: str | None, library: str | None, timeout: int) -> dict:
+    """Resolve the source file and the destination folder without any writes."""
+    validate_copy_timeout(timeout)
+    if not path.strip().strip("/"):
+        raise ValueError("Specify a source file.")
+    if name is not None and (not name.strip() or name in {".", ".."} or name.endswith(".")
+                             or any(c in '\\/:*?"<>|' or ord(c) < 32 for c in name)):
+        raise ValueError("Specify a valid file name without a path.")
+    source_drive, source = _copy_source(gc, path.strip(), site, library)
+    if "file" not in source or "folder" in source:
+        raise ValueError("Copy supports files, not folders.")
+    destination_drive = source_drive
+    parent_id = (source.get("parentReference") or {}).get("id")
+    if dest is None:
+        if not parent_id:
+            raise ValueError("Graph did not identify the source folder. Specify a destination folder.")
+        folder = gc.sp_item_by_id(source_drive, parent_id)
+    elif _copy_uses_url(dest.strip()):
+        folder = gc.get_share_drive_item(dest.strip())
+        destination_drive = (folder.get("parentReference") or {}).get("driveId")
+        if not destination_drive:
+            raise ValueError("Graph did not identify the destination drive.")
+    else:
+        folder = gc.sp_item_by_path(source_drive, dest)
+    if "folder" not in folder:
+        raise ValueError("The destination must be an existing folder.")
+    new_name = name if name is not None else source["name"]
+    if (destination_drive == source_drive and folder["id"] == parent_id
+            and new_name.casefold() == source["name"].casefold()):
+        raise ValueError("An item with this name already exists in the destination. Specify a different name.")
+    return {"sourceDriveId": source_drive, "source": _item_summary(source), "destinationDriveId": destination_drive,
+            "destination": _item_summary(folder), "name": new_name, "timeout": timeout}
+
+
+def apply_file_copy(gc: OutlookClient, plan: dict) -> dict:
+    return gc.copy_drive_file(plan["sourceDriveId"], plan["source"]["id"], plan["destinationDriveId"],
+                              plan["destination"]["id"], plan["name"], timeout=plan["timeout"])
+
+
+def cmd_files_copy(args) -> None:
+    """Copy a file on the server and report the new item."""
+    gc = _GraphClient()
+    try:
+        with spinner(args, "Copy in progress..."):
+            plan = plan_file_copy(gc, args.path, args.dest, args.name, args.site, args.library, args.timeout)
+            result = apply_file_copy(gc, plan)
+    except ValueError as error:
+        raise CliError(str(error)) from error
+    finally:
+        gc.close()
+    if args.json:
+        _print_json(result)
+    else:
+        console.print(f"Copied: {result['name']}\nID: {result['id']}\nLink: {result['webUrl']}", markup=False)
+
+
 def register(sub) -> None:
     p_files = sub.add_parser("files", help="Browse and manage OneDrive and SharePoint files")
     add_output_args(p_files)
@@ -709,6 +799,7 @@ def register(sub) -> None:
     _register_cmd_files_mkdir_p(files_sub)
     _register_cmd_files_rename_p(files_sub)
     _register_cmd_files_move_p(files_sub)
+    _register_cmd_files_copy_p(files_sub)
 
 
 def _register_cmd_files_sites_p(files_sub) -> None:
@@ -789,3 +880,15 @@ def _register_cmd_files_move_p(files_sub) -> None:
     cmd_files_move_p.add_argument("--site", metavar="NAME", help="SharePoint site name")
     cmd_files_move_p.add_argument("--library", metavar="NAME", help="SharePoint document library name")
     cmd_files_move_p.set_defaults(func=cmd_files_move)
+
+
+def _register_cmd_files_copy_p(files_sub) -> None:
+    parser = files_sub.add_parser("copy", help="Copy a file on OneDrive or SharePoint without overwrite")
+    add_output_args(parser)
+    parser.add_argument("path", help="Source file path, OneDrive item ID, or SharePoint/OneDrive URL")
+    parser.add_argument("dest", nargs="?", help="Destination folder path in the source drive, or a folder URL")
+    parser.add_argument("--name", help="New file name (default: source name)")
+    parser.add_argument("--site", metavar="NAME", help="SharePoint site name or URL for a source path")
+    parser.add_argument("--library", metavar="NAME", help="SharePoint document library name")
+    parser.add_argument("--timeout", type=int, default=DEFAULT_COPY_TIMEOUT, help="Copy monitor time limit in seconds (default: 60)")
+    parser.set_defaults(func=cmd_files_copy)

@@ -16,6 +16,7 @@ from .calendar_time import local_timezone, outlook_timezone_prefer_header
 from .concurrency import ordered_map
 from .directory import DirectoryMixin
 from .errors import OutlookAPIError, TokenExpiredError, TokenNotFoundError
+from .file_copy import FileCopyMixin
 from .links import encode_share_id
 from .mail_compose import MailComposeMixin
 from .mail_organise import MailOrganiseMixin
@@ -58,7 +59,7 @@ def _all_day_in_window(event: dict[str, Any], start: datetime, end: datetime) ->
     return event_start < window_end and event_end > window_start
 
 
-class OutlookClient(MailComposeMixin, MailOrganiseMixin, MailQueryMixin, DirectoryMixin, PlannerMixin):
+class OutlookClient(MailComposeMixin, MailOrganiseMixin, MailQueryMixin, DirectoryMixin, PlannerMixin, FileCopyMixin):
     """Sync HTTP client for Outlook and Microsoft Graph operations."""
 
     def __init__(
@@ -116,17 +117,19 @@ class OutlookClient(MailComposeMixin, MailOrganiseMixin, MailQueryMixin, Directo
         data: bytes | None = None,
         extra_headers: dict[str, str] | None = None,
         max_retries: int = 2,
+        follow_redirects: bool | None = None,
     ) -> httpx.Response:
         """Make a request to the API with retry on 401/429/5xx."""
         url = path if path.startswith("https://") else f"{self._base_url}{path}"
         check_request(method, url)
         client = self._ensure_client()
+        redirect_options = {} if follow_redirects is None else {"follow_redirects": follow_redirects}
 
         for attempt in range(max_retries + 1):
             try:
                 headers = self._headers(extra_headers)
                 resp = client.request(
-                    method, url, params=params, json=json_body, content=data, headers=headers,
+                    method, url, params=params, json=json_body, content=data, headers=headers, **redirect_options,
                 )
 
                 if resp.status_code in (200, 201, 202, 204):

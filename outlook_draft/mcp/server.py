@@ -72,7 +72,7 @@ def build_server() -> FastMCP:
                 server.tool(annotations=ToolAnnotations(
                     readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True,
                 ))(tool)
-            elif tool is mail.mail_create_folder:
+            elif tool in {mail.mail_create_folder, files.files_copy}:
                 server.tool(annotations=ToolAnnotations(
                     readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=True,
                 ))(tool)

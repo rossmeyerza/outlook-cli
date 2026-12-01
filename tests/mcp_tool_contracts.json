@@ -4502,6 +4502,97 @@
     "execution": null
   },
   {
+    "name": "files_copy",
+    "title": null,
+    "description": "Preview a server-side file copy. Use a drive path or a OneDrive/SharePoint URL. The default destination is the source folder. The default name is the source name. A destination path is relative to the source drive. Set confirm=true only after approval. The copy never overwrites. The timeout is for the copy monitor, in seconds. Check the destination after a timeout before you retry.",
+    "inputSchema": {
+      "properties": {
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "dest": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dest"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "site": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Site"
+        },
+        "library": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Library"
+        },
+        "timeout": {
+          "default": 60,
+          "title": "Timeout",
+          "type": "integer"
+        },
+        "confirm": {
+          "default": false,
+          "title": "Confirm",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "title": "files_copyArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": true,
+      "title": "files_copyDictOutput",
+      "type": "object"
+    },
+    "icons": null,
+    "annotations": {
+      "title": null,
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "meta": null,
+    "execution": null
+  },
+  {
     "name": "copilot_ask",
     "title": null,
     "description": "Ask Microsoft 365 Copilot a question. `files` are SharePoint/OneDrive URLs (such as webUrl from files_search), drive item IDs or paths (OneDrive unless `site` is given); Copilot reads them as context. For a follow-up, pass conversationId from an earlier result; Copilot keeps earlier files. NOT read-only: Copilot can use its own tools to create drafts and events, change Teams and SharePoint data, and more. Ask only for information; use the guarded tools here to send or change data. The result lists `toolCalls` and any `pendingConfirmations`, which are never confirmed. An answer can take a few minutes.",

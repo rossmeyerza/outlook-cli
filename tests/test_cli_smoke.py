@@ -108,6 +108,26 @@ def test_outputs_match_recording(monkeypatch, capsys, isolated_cli, argv):
     isolated_cli.send_teams_message.assert_not_called()
 
 
+def test_files_copy_prints_new_item_json(monkeypatch, capsys, isolated_cli):
+    isolated_cli.od_item_by_path.return_value = {
+        "id": "source", "name": "a.txt", "file": {}, "parentReference": {"id": "root", "driveId": "drive"},
+    }
+    isolated_cli.sp_item_by_id.return_value = {"id": "root", "folder": {}}
+    item = {"id": "copy", "name": "b.txt", "webUrl": "https://team.sharepoint.com/b.txt"}
+    isolated_cli.copy_drive_file.return_value = item
+    output = run_command(monkeypatch, capsys, ["files", "copy", "a.txt", "--name", "b.txt", "--json"])
+    assert output["exit"] == 0
+    assert json.loads(output["stdout"]) == item
+    isolated_cli.copy_drive_file.assert_called_once_with("drive", "source", "drive", "root", "b.txt", timeout=60)
+
+
+def test_files_copy_refuses_an_invalid_name_with_a_nonzero_exit(monkeypatch, capsys, isolated_cli):
+    output = run_command(monkeypatch, capsys, ["files", "copy", "a.txt", "--name", "dir/b.txt", "--json"])
+    assert output["exit"] != 0
+    assert "valid file name" in output["stderr"]
+    isolated_cli.copy_drive_file.assert_not_called()
+
+
 def test_api_error_matches_recording(monkeypatch, capsys, isolated_cli):
     isolated_cli.list_unread.side_effect = OutlookAPIError(503, "Unavailable")
     actual = run_command(monkeypatch, capsys, ["mail", "unread"])

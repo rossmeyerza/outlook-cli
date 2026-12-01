@@ -336,11 +336,17 @@ outlook-cli files mkdir "Documents/Reports"
 outlook-cli files mkdir "Reports" --site "Client" --library "Documents"
 outlook-cli files rename "Documents/old.pdf" "new.pdf"
 outlook-cli files move "Documents/file.pdf" "Archive"
+outlook-cli files copy "Documents/report.pdf" --name "report-copy.pdf" --json
+outlook-cli files copy "<sharepoint-file-url>" "Archive" --name "report-copy.pdf"
 ```
 
 Use `files sites` to discover SharePoint site names before using `--site`. Use `files libraries --site <name>` before SharePoint browsing if the document library is unclear. Site and library matching are partial by name. `files list --site <name>` lists the available document libraries; pass `--library <name>` to browse a library root. When `--library` is omitted for a non-root SharePoint path, the CLI checks all document libraries and asks for `--library` if the path is ambiguous.
 
 Use `--json` for agent-readable file output; list and search results include `id`, `path`, `parentPath`, `library`, and `webUrl`. Use `--links` when a human-readable table should include SharePoint/OneDrive browser links. Browser links open the item in Microsoft 365; `files download` downloads file bytes to local disk and accepts either a relative path or a drive item ID from search/list JSON.
+
+`files copy` returns `id`, `name` and `webUrl`. It never overwrites. The destination defaults to the source folder; use a different name for that case. A destination path is relative to the source drive. A destination URL must refer to an existing folder. `--timeout` sets the monitor time limit in seconds (1 to 600, default 60).
+
+Use MCP `files_copy(path, dest=None, name=None, site=None, library=None, timeout=60, confirm=False)` for a preview. Set `confirm=true` only when Ross approves the exact copy. Check the destination after a timeout. Do not retry an uncertain copy automatically.
 
 ## Shell Completion
 
