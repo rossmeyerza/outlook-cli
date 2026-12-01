@@ -15,11 +15,11 @@ MCP tools normally require full IDs.
 Safety controls can differ even when the main capability is full.
 Presence in this table does not prove that the active account has the required permissions.
 
-There are **117 executable parser paths** and **120 distinct operations** in the table.
+There are **118 executable parser paths** and **121 distinct operations** in the table.
 `auth` uses four positional operation choices rather than four subparsers, which accounts for the difference.
 The parser registers no command aliases.
-The MCP server registers **91 tools**.
-All **75 CLI operations** in mail, drafts, calendar, contacts, tasks, Teams, OneDrive and SharePoint have MCP equivalents.
+The MCP server registers **92 tools**.
+All **76 CLI operations** in mail, drafts, calendar, contacts, tasks, Teams, OneDrive and SharePoint have MCP equivalents.
 Equivalent options can use different names or several tool calls.
 Confirmation and local-path safeguards remain stricter in MCP.
 Account administration, mailbox settings and Copilot are outside this parity change.
@@ -238,6 +238,7 @@ Do not repeat an uncertain group creation or message send.
 | `files mkdir` | Full | `files_mkdir` | Preview of one folder in an existing parent; confirmation required. |
 | `files rename` | Full | `files_rename` | Preview of the exact source and new name; confirmation required. |
 | `files move` | Full | `files_move` | Preview of source and destination within one drive; confirmation required. |
+| `files copy` | Full | `files_copy` | Server-side file copy without overwrite. MCP previews unless confirmed. See [the copy guide](file-copy.md). |
 
 MCP downloads reuse the CLI's share-URL and OneDrive ID resolution.
 New file tools resolve the selected site, library and folder before a change.

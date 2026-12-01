@@ -372,11 +372,17 @@ outlook-cli files rename "Documents/old.pdf" "new.pdf"
 outlook-cli files rename "General/old.pdf" "new.pdf" --site "Tesco" --library "Documents"
 outlook-cli files move "Documents/file.pdf" "Archive"
 outlook-cli files move "General/file.pdf" "Archive" --site "Tesco" --library "Documents"
+outlook-cli files copy "Documents/report.pdf" --name "report-copy.pdf" --json
+outlook-cli files copy "<sharepoint-file-url>" "Archive" --name "report-copy.pdf"
 ```
 
 `--site` and `--library` match case-insensitively and accept partial names. `files list --site <name>` shows document libraries; pass `--library <name>` to browse or mutate a library. `--links` adds browser links to table output. `--json` returns machine-readable items with `id`, `path`, `parentPath`, `library`, and `webUrl`. `files download` downloads file bytes to disk and accepts either a relative path or a drive item ID from search/list JSON; browser links are for opening the file in SharePoint/OneDrive.
 
 Uploads under 4 MB use a single PUT. Larger files use chunked upload sessions automatically. Downloads save to the current directory by default and require `--overwrite` if the local output file already exists.
+
+`files copy` copies a file on the server and returns `id`, `name` and `webUrl`. It never overwrites or deletes an item. The destination defaults to the source folder. Give a different `--name` for a copy in that folder. A destination path is relative to the source drive. You can also pass a OneDrive or SharePoint folder URL. Use `--timeout` to set the monitor time limit (1 to 600 seconds, default 60).
+
+Caution: A timeout does not cancel the copy. Check the destination before you retry. See [the copy guide](docs/file-copy.md) for both interfaces.
 
 ### Microsoft 365 Copilot
 
@@ -524,7 +530,7 @@ Tools (all IDs are full Outlook or Graph IDs; numeric index caches are not used)
 - Tasks: `task_list`, `task_create`, `task_complete`, `task_update`, `task_delete`
 - Planner: `planner_plans`, `planner_groups`, `planner_buckets`, `planner_tasks`, `planner_task_get`, `planner_task_create`, `planner_task_update`, `planner_task_delete`, `planner_bucket_create`, `planner_bucket_update`, `planner_bucket_delete`, `planner_plan_pin`, `planner_members`, `planner_member_add`, `planner_member_remove`, `planner_plan_unpin`
 - Teams (read-only): `teams_list`, `teams_search`, `teams_get`, `teams_self`, `teams_messages`, `teams_attachments`, `teams_download_attachments`
-- Files: `files_sites`, `files_libraries`, `files_list`, `files_search`, `files_download`, `files_upload`, `files_mkdir`, `files_rename`, `files_move`
+- Files: `files_sites`, `files_libraries`, `files_list`, `files_search`, `files_download`, `files_upload`, `files_mkdir`, `files_rename`, `files_move`, `files_copy`
 - Copilot: `copilot_ask` (prompt with optional `files`; pass `conversation_id` for a follow-up). Not read-only: Copilot can take actions with its own tools. The result lists `toolCalls` and `pendingConfirmations`. The tool never confirms an action.
 - Auth: `auth_status` (read-only)
 - Sending: `mail_send`, `draft_send`, `teams_send` (preview by default; requires `confirm=true` to send)
@@ -534,7 +540,7 @@ Side effects to know about: `cal_create` with attendees emails invitations immed
 Rules:
 
 - Send tools `mail_send`, `draft_send` and `teams_send` preview by default. Set `confirm=true` only when the user explicitly requests that send. Do not automatically retry an uncertain send result. CLI sending still requires `--yes`.
-- All 74 CLI operations across mail, drafts, calendar, contacts, tasks, Teams and files have MCP equivalents.
+- All 76 CLI operations across mail, drafts, calendar, contacts, tasks, Teams and files have MCP equivalents.
 - New contact, task, calendar and file changes preview by default and require explicit confirmation.
 - File uploads require explicit overwrite approval to replace an existing file. New remote writes have no automatic retries.
 - Mailbox settings, account administration, interactive authentication, signatures and the gateway remain outside this parity scope.

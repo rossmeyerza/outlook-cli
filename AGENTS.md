@@ -135,6 +135,7 @@ outlook-cli files mkdir "Documents/Q2"     # create OneDrive folder
 outlook-cli files mkdir "Q2" --site "Tesco" --library "Documents" # create SharePoint folder
 outlook-cli files rename "Documents/old.pdf" "new.pdf"    # rename
 outlook-cli files move "Documents/file.pdf" "Archive"     # move
+outlook-cli files copy "Documents/file.pdf" --name "file-copy.pdf" --json
 
 # Microsoft 365 Copilot (internal protocol, can change)
 outlook-cli copilot ask "<prompt>"         # ask Copilot (work chat)
@@ -285,7 +286,7 @@ Tools (all IDs are full Outlook or Graph IDs; numeric index caches are not used)
 - Tasks: `task_list`, `task_create`, `task_complete`, `task_update`, `task_delete`
 - Planner: `planner_plans`, `planner_groups`, `planner_buckets`, `planner_tasks`, `planner_task_get` (read-only); `planner_task_create`, `planner_task_update`, `planner_task_delete`, `planner_bucket_create`, `planner_bucket_update`, `planner_bucket_delete`, `planner_plan_pin`, `planner_members`, `planner_member_add`, `planner_member_remove`, `planner_plan_unpin` (preview by default; `confirm=true` to write). Full IDs only. No comment API in Graph.
 - Teams (read-only): `teams_list`, `teams_search`, `teams_get`, `teams_self`, `teams_messages`, `teams_attachments`, `teams_download_attachments`, `teams_download_inline_image`
-- Files: `files_sites`, `files_libraries`, `files_list`, `files_search`, `files_download`, `files_upload`, `files_mkdir`, `files_rename`, `files_move`
+- Files: `files_sites`, `files_libraries`, `files_list`, `files_search`, `files_download`, `files_upload`, `files_mkdir`, `files_rename`, `files_move`, `files_copy`
 - Copilot: `copilot_ask` (prompt, optional `files`, `site`, `library`, `conversation_id`). Not read-only: registered with `readOnlyHint=false` and `destructiveHint=true`.
 - Auth: `auth_status` (read-only)
 - Sending: `mail_send`, `draft_send`, `teams_send`, `teams_new` (preview by default; requires `confirm=true` to send). `teams_new` takes `to` (emails, UPNs, user IDs or unique names), `content`, optional `topic` and `html`; the preview returns the resolved members and chat type.
@@ -295,9 +296,10 @@ Side effects to know about: `cal_create` with attendees emails invitations immed
 Rules:
 
 - Send tools `mail_send`, `draft_send`, `teams_send` and `teams_new` preview by default. Set `confirm=true` only when the user explicitly requests that send. Do not automatically retry an uncertain send result. CLI sending still requires `--yes`.
-- All 75 CLI operations across mail, drafts, calendar, contacts, tasks, Teams and files have MCP equivalents.
+- All 76 CLI operations across mail, drafts, calendar, contacts, tasks, Teams and files have MCP equivalents.
 - `teams_messages` returns `inlineImageIds` separately from `hasAttachments`. `teams_download_inline_image` writes one image locally and refuses overwrite by default.
 - New contact, task, calendar and file changes preview by default and require explicit confirmation.
+- `files_copy` previews by default. The copy never overwrites and uses one Graph POST. See [the copy guide](docs/file-copy.md).
 - File uploads require explicit overwrite approval to replace an existing file. New remote writes have no automatic retries.
 - Mailbox settings, account administration, interactive authentication, signatures and the gateway remain outside this parity scope.
 - Calendar removal tools preview by default. Set `confirm=true` only after explicit approval of the exact event and scope.

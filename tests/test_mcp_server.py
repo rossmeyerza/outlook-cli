@@ -27,7 +27,7 @@ EXPECTED_TOOLS = {
     "contact_search", "contact_org", "task_list", "task_create", "task_complete",
     "teams_list", "teams_search", "teams_messages", "teams_attachments", "teams_download_attachments",
     "teams_download_inline_image",
-    "files_sites", "files_libraries", "files_list", "files_search", "files_download",
+    "files_sites", "files_libraries", "files_list", "files_search", "files_download", "files_copy",
     "copilot_ask", "copilot_app", "auth_status", "mail_send", "draft_send", "teams_send", "teams_new",
     "mail_download_links", "cal_rooms", "cal_update", "contact_create", "contact_update",
     "task_update", "task_delete", "teams_get", "teams_self", "files_upload", "files_mkdir", "files_rename", "files_move",

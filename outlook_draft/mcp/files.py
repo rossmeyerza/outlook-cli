@@ -16,8 +16,11 @@ from ..commands.files import (
     _resolve_site_drives,
     _site_summary,
     _write_download,
+    apply_file_copy,
+    plan_file_copy,
 )
 from ..commands.mail import _safe_filename
+from ..file_copy import DEFAULT_COPY_TIMEOUT
 from ..links import looks_like_share_url
 from .clients import clamp, files_client
 from .shaping import JsonDict, require_absolute_dir
@@ -223,4 +226,17 @@ def files_move(path: str, dest: str, site: str | None = None, library: str | Non
     return result
 
 
-TOOLS = [files_sites, files_libraries, files_list, files_search, files_download, files_upload, files_mkdir, files_rename, files_move]
+def files_copy(path: str, dest: str | None = None, name: str | None = None,
+               site: str | None = None, library: str | None = None,
+               timeout: int = DEFAULT_COPY_TIMEOUT, confirm: bool = False) -> JsonDict:
+    """Preview a server-side file copy. Use a drive path or a OneDrive/SharePoint URL. The default destination is the source folder. The default name is the source name. A destination path is relative to the source drive. Set confirm=true only after approval. The copy never overwrites. The timeout is for the copy monitor, in seconds. Check the destination after a timeout before you retry."""
+    with files_client() as client:
+        plan = plan_file_copy(client, path, dest, name, site, library, timeout)
+        result = {"operation": "copy", **plan, "confirmed": False, "copied": False}
+        if confirm is True:
+            item = apply_file_copy(client, plan)
+            result.update(confirmed=True, copied=True, item=item)
+    return result
+
+
+TOOLS = [files_sites, files_libraries, files_list, files_search, files_download, files_upload, files_mkdir, files_rename, files_move, files_copy]
