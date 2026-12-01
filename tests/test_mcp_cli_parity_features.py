@@ -157,11 +157,13 @@ def file_context(path, drive):
 def test_all_file_changes_preview_and_apply_on_both_drives(monkeypatch, tmp_path, drive, operation, confirmed):
     prefix = "sp_" if drive else "od_"
     fake = use_client(monkeypatch, files, "files_client", FakeClient(**{
-        prefix + "list_children": [], prefix + operation: {"id": "result-id", "name": "Result", "file": {}}}))
+        prefix + "item_by_path": {"id": "target-id", "name": "Archive", "folder": {}},
+        prefix + "list_children": [], prefix + operation: {"id": "result-id", "name": "Result", "file": {}},
+        "sp_site_by_url": {"id": "site-id"}, "sp_list_drives": [{"id": drive, "name": "Documents"}]}))
     monkeypatch.setattr(files, "_file_context", lambda client, path, site, library, **kwargs: file_context(path, drive))
     source = tmp_path / "sample.txt"
     source.write_text("Content")
-    options = {"confirm": confirmed, "site": "Site" if drive else None}
+    options = {"confirm": confirmed, "site": "https://example.sharepoint.com/sites/test" if drive else None}
     arguments = {"upload": (str(source), "Archive"), "mkdir": ("Archive/New",),
                  "rename": ("sample.txt", "renamed.txt"), "move": ("sample.txt", "Archive")}
     result = getattr(files, "files_" + operation)(*arguments[operation], **options)

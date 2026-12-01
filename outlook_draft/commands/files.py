@@ -14,7 +14,7 @@ from rich.console import Console
 from rich.table import Table
 
 from .. import config
-from ..errors import CliError, OutlookAPIError
+from ..errors import CliError, OutlookAPIError, OutlookDraftError
 from ..file_copy import DEFAULT_COPY_TIMEOUT, validate_copy_timeout
 from ..links import ONEDRIVE_HOSTS, SHAREPOINT_HOSTS, looks_like_share_url
 from ..outlook_client import OutlookClient
@@ -532,38 +532,156 @@ def cmd_files_search(args) -> None:
         gc.close()
 
 
+def require_name(value: str, name: str = "name") -> str:
+    """Require a single file or folder name."""
+    if (not value.strip() or value in {".", ".."} or any(char in value for char in '/\\:*?"<>|')
+            or any(ord(char) < 32 for char in value)):
+        raise ValueError(f"{name} must be a non-empty file name without separators or reserved characters.")
+    return value
+
+
+def _upload_drives(gc: OutlookClient, site: str | None, library: str | None) -> list[dict]:
+    if not site:
+        if library:
+            raise ValueError("A library requires an explicit SharePoint site.")
+        return [{"id": None, "name": None}]
+    _, _, drives = _resolve_site_drives(gc, site)
+    drives = _document_library_drives(drives)
+    if not drives:
+        raise ValueError(f"No document libraries found for site {site!r}.")
+    return [_match_library(drives, library)] if library else drives
+
+
+def _drive_call(gc: OutlookClient, drive_id: str | None, action: str, *args, **kwargs):
+    if drive_id is None:
+        return getattr(gc, "od_" + action)(*args, **kwargs)
+    return getattr(gc, "sp_" + action)(drive_id, *args, **kwargs)
+
+
+def _folder_at_path(gc: OutlookClient, drive_id: str | None, path: str) -> dict | None:
+    try:
+        item = _drive_call(gc, drive_id, "item_by_path", path)
+    except OutlookAPIError as error:
+        if error.status == 404 and path.strip("/"):
+            return None
+        raise
+    if "folder" not in item:
+        raise ValueError(f"The destination path {path!r} must refer to an existing folder, not a file.")
+    return item
+
+
+def _missing_folder_message(path: str, location: str) -> str:
+    return (f"Destination folder {path!r} does not exist in {location}. "
+            "Create it with files_mkdir (CLI: outlook-cli files mkdir).")
+
+
+def _upload_destination(gc: OutlookClient, dest: str, site: str | None, library: str | None,
+                        create_dirs: bool) -> tuple[dict, dict, list[str]]:
+    drives = _upload_drives(gc, site, library)
+    matches = [(drive, folder) for drive in drives if (folder := _folder_at_path(gc, drive["id"], dest)) is not None]
+    if len(matches) > 1:
+        raise ValueError(f"Destination {dest or '/'!r} matches multiple libraries. Specify a library.")
+    if matches:
+        drive, folder = matches[0]
+        return drive, folder, []
+    if not create_dirs:
+        location = f"SharePoint site {site!r}" if site else "OneDrive"
+        if library:
+            location += f", library {drives[0]['name']!r}"
+        raise ValueError(_missing_folder_message(dest, location) + " Or set create_dirs=true (CLI: --create-dirs).")
+    if len(drives) != 1:
+        raise ValueError("Specify a SharePoint library before you create missing destination folders.")
+    drive = drives[0]
+    missing = [dest]
+    parent = dest.rpartition("/")[0]
+    while (folder := _folder_at_path(gc, drive["id"], parent)) is None:
+        missing.append(parent)
+        parent = parent.rpartition("/")[0]
+    return drive, folder, list(reversed(missing))
+
+
+def plan_file_upload(gc: OutlookClient, file: str, dest: str, site: str | None, library: str | None,
+                     *, overwrite: bool, create_dirs: bool) -> tuple[dict, str]:
+    """Resolve the upload and return its preview and nearest existing folder ID."""
+    if type(overwrite) is not bool or type(create_dirs) is not bool:
+        raise ValueError("overwrite and create_dirs must be booleans.")
+    source = Path(file).expanduser().absolute()
+    if not source.is_file():
+        raise ValueError("file must refer to an existing regular local file.")
+    require_name(source.name)
+    dest = dest.strip("/")
+    if dest:
+        for part in dest.split("/"):
+            require_name(part, "Each destination component")
+    drive, folder, missing = _upload_destination(gc, dest, site, library, create_dirs)
+    folder_id = folder["id"]
+    existing = None
+    if not missing:
+        children = _drive_call(gc, drive["id"], "list_children", folder_id)
+        existing = next((item for item in children if item.get("name", "").casefold() == source.name.casefold()), None)
+    return {"operation": "upload", "site": site, "library": drive.get("name", ""), "driveId": drive["id"],
+            "destinationPath": dest or "/", "target": None if missing else _item_summary(folder),
+            "foldersToCreate": missing, "source": str(source), "name": source.name, "size": source.stat().st_size,
+            "existing": _item_summary(existing) if existing else None, "overwrite": overwrite,
+            "canApply": not existing or (overwrite and "folder" not in existing),
+            "confirmed": False, "uploaded": False}, folder_id
+
+
+def apply_file_upload(gc: OutlookClient, plan: dict, folder_id: str) -> dict:
+    if not plan["canApply"]:
+        raise ValueError("The destination exists. Approve overwrite=true (CLI: --overwrite) for a file replacement. "
+                         "Folders cannot be replaced.")
+    created = []
+    folder = None
+    step = "upload the file"
+    try:
+        for path in plan["foldersToCreate"]:
+            step = f"create folder {path!r}"
+            folder = _drive_call(gc, plan["driveId"], "mkdir", folder_id, path.rsplit("/", 1)[-1])
+            folder_id = folder["id"]
+            created.append(path)
+        step = "upload the file"
+        item = _drive_call(gc, plan["driveId"], "upload", folder_id, plan["name"], Path(plan["source"]),
+                           overwrite=plan["overwrite"])
+    except (OutlookDraftError, OSError) as error:
+        if not plan["foldersToCreate"]:
+            raise
+        raise ValueError(f"Could not {step}. Folders created: {created!r}. "
+                         f"Check the destination before you retry. {error}") from error
+    return {**plan, "target": _item_summary(folder) if folder else plan["target"],
+            "confirmed": True, "uploaded": True, "createdFolders": created, "item": _item_summary(item)}
+
+
 def cmd_files_upload(args) -> None:
-    """Upload a file to OneDrive or SharePoint."""
-    local_path = Path(args.file)
-    remote_path: str = args.dest or ""
-    site: str | None = getattr(args, "site", None)
-
-    if not local_path.exists():
-        console.print(f"[red]File not found:[/] {local_path}")
-        return
-
-    name = local_path.name
-    size_mb = local_path.stat().st_size / (1024 * 1024)
-    console.print(f"[cyan]Uploading[/] {name} ({size_mb:.1f} MB)...")
-
+    """Preview an upload or apply an approved upload."""
     gc = _GraphClient()
     try:
-        if site:
-            library: str | None = getattr(args, "library", None)
-            _, _, drive_id = _resolve_site(gc, site, library)
-            parent = gc.sp_item_by_path(drive_id, remote_path)
-            result = gc.sp_upload(drive_id, parent["id"], name, local_path)
-        else:
-            parent = gc.od_item_by_path(remote_path)
-            result = gc.od_upload(parent["id"], name, local_path)
-        console.print(f"[green]Uploaded[/] → {result.get('name')} "
-                      f"({_fmt_size(result.get('size'))})")
-        if result.get("webUrl"):
-            console.print(f"[dim]Link:[/] {result['webUrl']}")
-    except (OutlookAPIError, ValueError) as e:
-        console.print(f"[red]Error:[/] {e}")
+        if args.json:
+            gc._upload_progress = None
+        plan, folder_id = plan_file_upload(gc, args.file, args.dest, args.site, args.library,
+                                           overwrite=args.overwrite, create_dirs=args.create_dirs)
+        result = apply_file_upload(gc, plan, folder_id) if args.yes else plan
+    except (ValueError, OSError) as error:
+        raise CliError(str(error)) from error
     finally:
         gc.close()
+    if args.json:
+        _print_json(result)
+    elif args.yes:
+        console.print(f"Uploaded: {result['name']}", markup=False)
+        if result["item"].get("webUrl"):
+            console.print(f"Link: {result['item']['webUrl']}", markup=False)
+    else:
+        location = f"{plan['site']} / {plan['library']}" if plan["site"] else "OneDrive"
+        console.print(f"Upload preview: {plan['source']} to {location}, folder {plan['destinationPath']!r}", markup=False)
+        for path in plan["foldersToCreate"]:
+            console.print(f"  Create folder: {path!r}", markup=False)
+        if not plan["canApply"]:
+            console.print("The destination exists. Use --overwrite only to replace an existing file.")
+        elif plan["existing"]:
+            console.print("This upload will replace the existing file. Use --yes to confirm.")
+        else:
+            console.print("Use --yes to confirm.")
 
 
 def _download_share_url(gc: _GraphClient, url: str) -> tuple[dict, bytes]:
@@ -752,7 +870,9 @@ def plan_file_copy(gc: OutlookClient, path: str, dest: str | None, name: str | N
         if not destination_drive:
             raise ValueError("Graph did not identify the destination drive.")
     else:
-        folder = gc.sp_item_by_path(source_drive, dest)
+        folder = _folder_at_path(gc, source_drive, dest)
+        if folder is None:
+            raise ValueError(_missing_folder_message(dest, "the source drive"))
     if "folder" not in folder:
         raise ValueError("The destination must be an existing folder.")
     new_name = name if name is not None else source["name"]
@@ -843,6 +963,10 @@ def _register_cmd_files_upload_p(files_sub) -> None:
     cmd_files_upload_p.add_argument("dest", nargs="?", default="", help="Remote folder path (default: root)")
     cmd_files_upload_p.add_argument("--site", metavar="NAME", help="SharePoint site name")
     cmd_files_upload_p.add_argument("--library", metavar="NAME", help="SharePoint document library name")
+    cmd_files_upload_p.add_argument("--create-dirs", action="store_true", help="Create missing destination folders after confirmation")
+    cmd_files_upload_p.add_argument("--overwrite", action="store_true", help="Allow replacement of an existing file")
+    cmd_files_upload_p.add_argument("--yes", action="store_true", help="Confirm the upload and any folder creation")
+    add_output_args(cmd_files_upload_p)
     cmd_files_upload_p.set_defaults(func=cmd_files_upload)
 
 

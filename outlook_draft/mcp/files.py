@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from ..commands.files import (
     _document_library_drives,
     _download_destination,
     _download_share_url,
+    _drive_call,
     _drive_summary,
     _find_od_item,
     _find_sp_item_by_path,
@@ -17,14 +16,16 @@ from ..commands.files import (
     _site_summary,
     _write_download,
     apply_file_copy,
+    apply_file_upload,
     plan_file_copy,
+    plan_file_upload,
+    require_name,
 )
 from ..commands.mail import _safe_filename
 from ..file_copy import DEFAULT_COPY_TIMEOUT
 from ..links import looks_like_share_url
 from .clients import clamp, files_client
 from .shaping import JsonDict, require_absolute_dir
-from .validation import require_name
 
 
 def files_sites() -> list[JsonDict]:
@@ -134,10 +135,7 @@ def _file_context(client, path: str, site: str | None, library: str | None, *, f
 
 
 def _file_call(client, context: JsonDict, action: str, *args, **kwargs):
-    drive = context["drive_id"]
-    if drive is not None:
-        return getattr(client, "sp_" + action)(drive, *args, **kwargs)
-    return getattr(client, "od_" + action)(*args, **kwargs)
+    return _drive_call(client, context["drive_id"], action, *args, **kwargs)
 
 
 def _file_plan(operation: str, context: JsonDict) -> JsonDict:
@@ -154,26 +152,11 @@ def _existing_child(client, context: JsonDict, name: str) -> JsonDict | None:
 
 
 def files_upload(file: str, dest: str = "", site: str | None = None, library: str | None = None,
-                 overwrite: bool = False, confirm: bool = False) -> JsonDict:
-    """Preview a local file upload to an existing OneDrive or SharePoint folder. Set confirm=true only after approval of the file and exact destination. Replacement also requires overwrite=true. No folder or share link is created. Never retry uncertain writes automatically."""
-    if type(overwrite) is not bool:
-        raise ValueError("overwrite must be a boolean")
-    source = Path(file).expanduser().absolute()
-    if not source.is_file():
-        raise ValueError("file must refer to an existing regular local file")
-    require_name(source.name)
+                 overwrite: bool = False, confirm: bool = False, create_dirs: bool = False) -> JsonDict:
+    """Preview a local file upload to OneDrive or SharePoint. Set create_dirs=true to plan missing destination folders. The preview lists foldersToCreate in parent-first order. Specify the SharePoint library if there is more than one. Set confirm=true only after approval of the file, destination and any new folders. Replacement also requires overwrite=true. No share link is created. Check for partial changes before you retry a failed upload."""
     with files_client() as client:
-        context = _file_context(client, dest, site, library, folder=True)
-        existing = _existing_child(client, context, source.name)
-        result = {**_file_plan("upload", context), "source": str(source), "name": source.name,
-                  "size": source.stat().st_size, "existing": _item_summary(existing) if existing else None,
-                  "overwrite": overwrite, "canApply": not existing or (overwrite is True and "folder" not in existing), "uploaded": False}
-        if confirm is True:
-            if not result["canApply"]:
-                raise ValueError("The destination exists. Approve overwrite=true for a file replacement; folders cannot be replaced.")
-            uploaded = _file_call(client, context, "upload", context["item"]["id"], source.name, source, overwrite=overwrite)
-            result.update(confirmed=True, uploaded=True, item=_item_summary(uploaded))
-    return result
+        plan, folder_id = plan_file_upload(client, file, dest, site, library, overwrite=overwrite, create_dirs=create_dirs)
+        return apply_file_upload(client, plan, folder_id) if confirm is True else plan
 
 
 def files_mkdir(path: str, site: str | None = None, library: str | None = None, confirm: bool = False) -> JsonDict:

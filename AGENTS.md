@@ -126,8 +126,9 @@ outlook-cli files list --site "Tesco" --library "Documents" "General" --json  # 
 outlook-cli files search budget --site "Tesco" -n 20 # search SharePoint libraries
 outlook-cli files search budget --site "Tesco" --library "Documents" --links # search one library with links
 outlook-cli files search budget --site "Tesco" --json # machine-readable paths + webUrl
-outlook-cli files upload ./file.pdf "Documents"            # upload to OneDrive
-outlook-cli files upload ./file.pdf "General" --site "Tesco" --library "Documents" # upload to SharePoint
+outlook-cli files upload ./file.pdf "Documents/New" --create-dirs  # preview a file upload and new folders
+outlook-cli files upload ./file.pdf "Documents/New" --create-dirs --yes  # confirm the upload and new folders
+outlook-cli files upload ./file.pdf "General" --site "Tesco" --library "Documents" # preview a SharePoint upload
 outlook-cli files download <drive-item-id> --site "Tesco" --library "Documents" # download by search/list ID
 outlook-cli files download "<sharepoint-or-onedrive-url>" ./out/  # download by browser or sharing URL
 outlook-cli files list --site "https://<tenant>.sharepoint.com/sites/<name>" # site URL, or a site you are not a member of
@@ -300,7 +301,7 @@ Rules:
 - `teams_messages` returns `inlineImageIds` separately from `hasAttachments`. `teams_download_inline_image` writes one image locally and refuses overwrite by default.
 - New contact, task, calendar and file changes preview by default and require explicit confirmation.
 - `files_copy` previews by default. The copy never overwrites and uses one Graph POST. See [the copy guide](docs/file-copy.md).
-- File uploads require explicit overwrite approval to replace an existing file. New remote writes have no automatic retries.
+- File uploads preview by default. The `--create-dirs` flag and `create_dirs=true` list missing folders in parent-first order. Only `--yes` or `confirm=true` permits writes. File replacement also needs explicit overwrite approval. New remote writes have no automatic retries.
 - Mailbox settings, account administration, interactive authentication, signatures and the gateway remain outside this parity scope.
 - Calendar removal tools preview by default. Set `confirm=true` only after explicit approval of the exact event and scope.
 - Whole-series removal also requires `allow_series=true`. Organiser meetings with attendees require `cal_cancel`, which notifies attendees.

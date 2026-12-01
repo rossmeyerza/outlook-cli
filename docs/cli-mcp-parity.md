@@ -233,7 +233,7 @@ Do not repeat an uncertain group creation or message send.
 | `files libraries` | Full | `files_libraries` | Resolves a site and lists its libraries. |
 | `files list` | Full | `files_list` | OneDrive paths and SharePoint site or library selection. |
 | `files search` | Full | `files_search` | SharePoint site required; optional library and caller-controlled result count. |
-| `files upload` | Full | `files_upload` | Preview of file and exact destination; confirmation required; replacement also requires overwrite=true. |
+| `files upload` | Full | `files_upload` | Preview by default. Use `--create-dirs` or `create_dirs=true` to plan missing folders. Confirm with `--yes` or `confirm=true`. File replacement also requires `--overwrite` or `overwrite=true`. |
 | `files download` | Full | `files_download` | Paths, item IDs and SharePoint/OneDrive URLs; absolute local destination and optional overwrite. |
 | `files mkdir` | Full | `files_mkdir` | Preview of one folder in an existing parent; confirmation required. |
 | `files rename` | Full | `files_rename` | Preview of the exact source and new name; confirmation required. |

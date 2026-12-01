@@ -16,10 +16,3 @@ def require_email(value: str) -> str:
     if not re.fullmatch(r"[^@\s<>]+@[^@\s<>]+", value):
         raise ValueError("email must contain a valid address")
     return value
-
-
-def require_name(value: str, name: str = "name") -> str:
-    """Require a single file or folder name."""
-    if not value.strip() or value in {".", ".."} or any(char in value for char in '/\\:*?"<>|') or any(ord(char) < 32 for char in value):
-        raise ValueError(f"{name} must be a non-empty file name without separators or reserved characters.")
-    return value

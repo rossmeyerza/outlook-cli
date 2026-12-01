@@ -15,6 +15,8 @@ Use a OneDrive path, a OneDrive item ID, or a OneDrive or SharePoint browser URL
 
 `dest` must identify an existing folder. A path is relative to the root of the source drive. Use `/` for that root. You can also pass a folder URL if Graph permits access to it. Omit `dest` to use the source folder. Omit `--name` to keep the original name. If you copy to the source folder, give a different name.
 
+If a destination path does not exist, create the folder with `outlook-cli files mkdir` or `files_mkdir` before the copy.
+
 The command returns `id`, `name` and `webUrl` for the new item. It exits with a non-zero status on failure. It does not copy folders.
 
 ## MCP

@@ -4236,7 +4236,7 @@
   {
     "name": "files_upload",
     "title": null,
-    "description": "Preview a local file upload to an existing OneDrive or SharePoint folder. Set confirm=true only after approval of the file and exact destination. Replacement also requires overwrite=true. No folder or share link is created. Never retry uncertain writes automatically.",
+    "description": "Preview a local file upload to OneDrive or SharePoint. Set create_dirs=true to plan missing destination folders. The preview lists foldersToCreate in parent-first order. Specify the SharePoint library if there is more than one. Set confirm=true only after approval of the file, destination and any new folders. Replacement also requires overwrite=true. No share link is created. Check for partial changes before you retry a failed upload.",
     "inputSchema": {
       "properties": {
         "file": {
@@ -4280,6 +4280,11 @@
         "confirm": {
           "default": false,
           "title": "Confirm",
+          "type": "boolean"
+        },
+        "create_dirs": {
+          "default": false,
+          "title": "Create Dirs",
           "type": "boolean"
         }
       },

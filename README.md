@@ -353,8 +353,9 @@ outlook-cli files search budget --site "Tesco"
 outlook-cli files search budget --site "Tesco" --library "Documents" --links
 outlook-cli files search budget --site "Tesco" --json
 
-# Upload
-outlook-cli files upload ./report.pdf "Documents/Reports"
+# Preview an upload and any new folders
+outlook-cli files upload ./report.pdf "Documents/Reports" --create-dirs
+outlook-cli files upload ./report.pdf "Documents/Reports" --create-dirs --yes
 outlook-cli files upload ./deck.pptx "General" --site "Tesco" --library "Documents"
 
 # Download
@@ -378,7 +379,13 @@ outlook-cli files copy "<sharepoint-file-url>" "Archive" --name "report-copy.pdf
 
 `--site` and `--library` match case-insensitively and accept partial names. `files list --site <name>` shows document libraries; pass `--library <name>` to browse or mutate a library. `--links` adds browser links to table output. `--json` returns machine-readable items with `id`, `path`, `parentPath`, `library`, and `webUrl`. `files download` downloads file bytes to disk and accepts either a relative path or a drive item ID from search/list JSON; browser links are for opening the file in SharePoint/OneDrive.
 
-Uploads under 4 MB use a single PUT. Larger files use chunked upload sessions automatically. Downloads save to the current directory by default and require `--overwrite` if the local output file already exists.
+`files upload` shows a preview by default. Add `--yes` to upload. To create missing destination folders, include `--create-dirs` in both calls. The preview lists each new folder in parent-first order. For a new SharePoint destination, specify `--library` if the site has multiple libraries. File replacement also requires `--overwrite`.
+
+For MCP `files_upload`, use `create_dirs=true` to plan missing folders. Check `foldersToCreate` in the preview. Set `confirm=true` only after approval. Use `overwrite=true` only for an approved replacement.
+
+Caution: A failed upload can leave new folders in place. Check the destination before you retry. The command does not remove those folders.
+
+Uploads under 4 MB use a single PUT. Larger files use chunked upload sessions. Downloads save to the current directory by default and require `--overwrite` if the local output file already exists.
 
 `files copy` copies a file on the server and returns `id`, `name` and `webUrl`. It never overwrites or deletes an item. The destination defaults to the source folder. Give a different `--name` for a copy in that folder. A destination path is relative to the source drive. You can also pass a OneDrive or SharePoint folder URL. Use `--timeout` to set the monitor time limit (1 to 600 seconds, default 60).
 
