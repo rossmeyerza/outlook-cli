@@ -15,7 +15,7 @@ MCP tools normally require full IDs.
 Safety controls can differ even when the main capability is full.
 Presence in this table does not prove that the active account has the required permissions.
 
-There are **118 executable parser paths** and **121 distinct operations** in the table.
+There are **122 executable parser paths** and **125 distinct operations** in the table.
 `auth` uses four positional operation choices rather than four subparsers, which accounts for the difference.
 The parser registers no command aliases.
 The MCP server registers **92 tools**.
@@ -28,6 +28,7 @@ Account administration, mailbox settings and Copilot are outside this parity cha
 |---|---:|
 | Account | 5 |
 | Authentication | 4 |
+| SharePoint host registration | 4 |
 | Configuration | 1 |
 | Mail | 26 |
 | Microsoft 365 groups | 4 |
@@ -44,7 +45,7 @@ Account administration, mailbox settings and Copilot are outside this parity cha
 | Gateway | 3 |
 | Shell completion | 1 |
 | MCP process | 1 |
-| **Total** | **119** |
+| **Total** | **125** |
 
 ## Account, authentication and configuration
 
@@ -60,6 +61,15 @@ Account administration, mailbox settings and Copilot are outside this parity cha
 | `auth clear` | Local only | None | Deletes cached authentication. |
 | `auth scopes` | Local only | None | Token scopes are not part of `auth_status`. |
 | `config check` | Local only | None | Checks the local configuration. |
+
+## SharePoint host registration
+
+| CLI command | MCP coverage | MCP tool | Difference or limit |
+|---|---|---|---|
+| `tenant add` | Local only | None | Registers an extra SharePoint hostname for the active account profile. |
+| `tenant list` | Local only | None | Lists registered hostnames. |
+| `tenant signin` | Local only | None | The user signs in through Chromium. Saves a browser session for CLI and MCP file calls. |
+| `tenant remove` | Local only | None | Removes the registration and its local session. |
 
 ## Mail
 
@@ -241,6 +251,9 @@ Do not repeat an uncertain group creation or message send.
 | `files copy` | Full | `files_copy` | Server-side file copy without overwrite. MCP previews unless confirmed. See [the copy guide](file-copy.md). |
 
 MCP downloads reuse the CLI's share-URL and OneDrive ID resolution.
+`files_list`, `files_download`, `files_upload` and `files_copy` also use the saved browser session for a registered SharePoint host.
+Pass a direct URL, or pass a server-relative path and set `tenant`.
+See [extra SharePoint hosts](sharepoint-browser-sessions.md) for scope and limits.
 New file tools resolve the selected site, library and folder before a change.
 Upload defaults reject replacement; explicit overwrite approval permits it.
 Small uploads and upload sessions use an explicit conflict policy.

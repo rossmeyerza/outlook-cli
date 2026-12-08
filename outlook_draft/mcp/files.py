@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..browser_files import browser_download, browser_list, browser_location, browser_upload
 from ..commands.files import (
     _document_library_drives,
     _download_destination,
@@ -17,6 +18,7 @@ from ..commands.files import (
     _write_download,
     apply_file_copy,
     apply_file_upload,
+    browser_copy_from_graph,
     plan_file_copy,
     plan_file_upload,
     require_name,
@@ -24,6 +26,7 @@ from ..commands.files import (
 from ..commands.mail import _safe_filename
 from ..file_copy import DEFAULT_COPY_TIMEOUT
 from ..links import looks_like_share_url
+from ..sharepoint_tenants import pick_tenant
 from .clients import clamp, files_client
 from .shaping import JsonDict, require_absolute_dir
 
@@ -42,8 +45,12 @@ def files_libraries(site: str) -> list[JsonDict]:
     return [_drive_summary(d) for d in _document_library_drives(drives)]
 
 
-def files_list(path: str = "", site: str | None = None, library: str | None = None) -> JsonDict:
-    """List a folder in OneDrive, or in a SharePoint site when `site` is given. With a site and no path or library, lists the site's libraries. Read-only."""
+def files_list(path: str = "", site: str | None = None, library: str | None = None,
+               tenant: str | None = None) -> JsonDict:
+    """List a folder or the libraries in a Graph site. For a registered SharePoint host, pass a folder URL as path, or pass a server-relative library path and tenant. Read-only."""
+    target = pick_tenant(path, tenant)
+    if target:
+        return browser_list(browser_location(target, path, site, library))
     with files_client() as gc:
         if site and not path and not library:
             _, _, drives = _resolve_site_drives(gc, site)
@@ -95,9 +102,16 @@ def files_download(
     site: str | None = None,
     library: str | None = None,
     overwrite: bool = False,
+    tenant: str | None = None,
 ) -> JsonDict:
-    """Download a file to an absolute local path or directory. Accepts SharePoint/OneDrive URLs, paths and item IDs. A share URL identifies its own site and library. Writes a local file without remote changes."""
+    """Download a file to an absolute local path or directory. For a registered SharePoint host, pass a direct file URL, or pass a server-relative file path and tenant. Browser-session downloads have a 64 MiB limit. No remote changes."""
     require_absolute_dir(dest, "dest")
+    target = pick_tenant(item, tenant)
+    if target:
+        name, data = browser_download(browser_location(target, item, site, library))
+        output = _download_destination(dest, _safe_filename(name))
+        _write_download(output, data, overwrite=overwrite)
+        return {"name": name, "path": str(output), "size": len(data)}
     with files_client() as gc:
         if looks_like_share_url(item):
             found, data = _download_share_url(gc, item)
@@ -152,8 +166,13 @@ def _existing_child(client, context: JsonDict, name: str) -> JsonDict | None:
 
 
 def files_upload(file: str, dest: str = "", site: str | None = None, library: str | None = None,
-                 overwrite: bool = False, confirm: bool = False, create_dirs: bool = False) -> JsonDict:
-    """Preview a local file upload to OneDrive or SharePoint. Set create_dirs=true to plan missing destination folders. The preview lists foldersToCreate in parent-first order. Specify the SharePoint library if there is more than one. Set confirm=true only after approval of the file, destination and any new folders. Replacement also requires overwrite=true. No share link is created. Check for partial changes before you retry a failed upload."""
+                 overwrite: bool = False, confirm: bool = False, create_dirs: bool = False,
+                 tenant: str | None = None) -> JsonDict:
+    """Preview an upload to OneDrive or SharePoint. For a registered SharePoint host, pass a folder URL as dest, or pass a server-relative folder path and tenant. Browser-session uploads never overwrite and have a 64 MiB limit. Set create_dirs=true to plan missing folders. Set confirm=true only after approval of the file, destination and new folders. Check for partial changes before a retry."""
+    target = pick_tenant(dest, tenant)
+    if target:
+        return browser_upload(browser_location(target, dest, site, library), file,
+                              confirm=confirm is True, create_dirs=create_dirs is True, overwrite=overwrite)
     with files_client() as client:
         plan, folder_id = plan_file_upload(client, file, dest, site, library, overwrite=overwrite, create_dirs=create_dirs)
         return apply_file_upload(client, plan, folder_id) if confirm is True else plan
@@ -211,8 +230,15 @@ def files_move(path: str, dest: str, site: str | None = None, library: str | Non
 
 def files_copy(path: str, dest: str | None = None, name: str | None = None,
                site: str | None = None, library: str | None = None,
-               timeout: int = DEFAULT_COPY_TIMEOUT, confirm: bool = False) -> JsonDict:
-    """Preview a server-side file copy. Use a drive path or a OneDrive/SharePoint URL. The default destination is the source folder. The default name is the source name. A destination path is relative to the source drive. Set confirm=true only after approval. The copy never overwrites. The timeout is for the copy monitor, in seconds. Check the destination after a timeout before you retry."""
+               timeout: int = DEFAULT_COPY_TIMEOUT, confirm: bool = False, tenant: str | None = None,
+               create_dirs: bool = False) -> JsonDict:
+    """Preview a file copy without overwrite. For a registered SharePoint destination, pass a folder URL as dest, or pass a server-relative folder path and tenant. This transfer downloads from the main Graph tenant and uploads through the saved session. It has a 64 MiB limit. Set create_dirs=true to plan new folders for a browser-session destination. Set confirm=true only after approval. For Graph copies, timeout is the copy monitor limit in seconds."""
+    target = pick_tenant(dest, tenant)
+    if target:
+        return browser_copy_from_graph(target, files_client, path, dest, name, site, library,
+                                       confirm=confirm is True, create_dirs=create_dirs is True)
+    if create_dirs:
+        raise ValueError("Create dirs requires a registered browser-session destination.")
     with files_client() as client:
         plan = plan_file_copy(client, path, dest, name, site, library, timeout)
         result = {"operation": "copy", **plan, "confirmed": False, "copied": False}

@@ -377,6 +377,8 @@ outlook-cli files copy "Documents/report.pdf" --name "report-copy.pdf" --json
 outlook-cli files copy "<sharepoint-file-url>" "Archive" --name "report-copy.pdf"
 ```
 
+For another tenant, [register the SharePoint host and save a browser session](docs/sharepoint-browser-sessions.md). The CLI and MCP can then list, download, upload and copy from the main tenant to that host without an app registration.
+
 `--site` and `--library` match case-insensitively and accept partial names. `files list --site <name>` shows document libraries; pass `--library <name>` to browse or mutate a library. `--links` adds browser links to table output. `--json` returns machine-readable items with `id`, `path`, `parentPath`, `library`, and `webUrl`. `files download` downloads file bytes to disk and accepts either a relative path or a drive item ID from search/list JSON; browser links are for opening the file in SharePoint/OneDrive.
 
 `files upload` shows a preview by default. Add `--yes` to upload. To create missing destination folders, include `--create-dirs` in both calls. The preview lists each new folder in parent-first order. For a new SharePoint destination, specify `--library` if the site has multiple libraries. File replacement also requires `--overwrite`.
