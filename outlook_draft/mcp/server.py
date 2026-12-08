@@ -13,16 +13,31 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
 from ..safety import command_allowed, current_policy
-from . import auth, calendar, contacts, copilot, drafts, files, mail, mail_ops, mail_organise, planner, sending, tasks, teams
+from . import (
+    auth,
+    calendar,
+    contacts,
+    copilot,
+    drafts,
+    files,
+    mail,
+    mail_ops,
+    mail_organise,
+    planner,
+    sending,
+    tasks,
+    teams,
+)
 
 INSTRUCTIONS = (
     "Outlook mail, drafts, calendar, contacts, tasks, Teams, OneDrive/SharePoint files "
-    "and Microsoft 365 Copilot for Ross's Microsoft 365 account. Send tools preview unless confirm=true.\n\n"
+    "and Microsoft 365 Copilot for the active Microsoft 365 account. Send tools preview unless confirm=true.\n\n"
     "Set confirm=true only when the user explicitly approves that tool's send or destructive change. "
     "Prefer drafts. Never automatically retry a send or destructive change after an uncertain result. "
     "Do not send Teams messages directly from the Teams gateway.\n\n"
-    "All IDs are full Outlook or Graph IDs returned by the list and search tools. "
-    "If a tool reports an expired token, ask the user to run 'outlook-cli auth' in a terminal."
+    "Use full Outlook or Graph IDs for Graph and Outlook calls. Use a direct URL for a registered SharePoint host. "
+    "For an expired Graph or Outlook token, ask the user to run 'outlook-cli auth' in a terminal. "
+    "For an expired SharePoint browser session, ask the user to run the tenant sign-in command in the error."
 )
 
 MODULES = (mail, mail_ops, mail_organise, drafts, calendar, contacts, tasks, planner, teams, files, copilot, auth, sending)

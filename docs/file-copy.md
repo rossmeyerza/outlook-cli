@@ -1,6 +1,10 @@
 # Copy OneDrive and SharePoint files
 
-The copy runs in Microsoft Graph. It does not download or upload file contents through this CLI. It does not change the source or replace an existing item.
+The default copy runs in Microsoft Graph without a download or upload through the CLI. It does not change the source or replace an existing item.
+
+If the destination uses a [registered SharePoint browser session](sharepoint-browser-sessions.md), the CLI downloads from Graph and uploads through SharePoint REST. That copy previews by default. Confirm it with `--yes` or `confirm=true`. Use `--create-dirs` or `create_dirs=true` to permit new folders in an existing library. The 64 MiB limit applies to this copy. The Graph copy monitor does not apply.
+
+The remaining sections describe the default Graph copy.
 
 ## CLI
 

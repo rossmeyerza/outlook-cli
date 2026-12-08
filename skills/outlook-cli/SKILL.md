@@ -347,7 +347,11 @@ Use `--json` for agent-readable file output; list and search results include `id
 
 `files upload` previews by default. Use `--create-dirs` to list missing destination folders. Add `--yes` only after Ross approves the upload and any new folders. With MCP `files_upload`, use `create_dirs=true` and review `foldersToCreate` before you set `confirm=true`. Specify the SharePoint library for a new path if the site has multiple libraries. For a file replacement, use `--overwrite` or `overwrite=true` only after approval. Check the destination before you retry a failed upload. New folders can remain after a failure.
 
-`files copy` returns `id`, `name` and `webUrl`. It never overwrites. The destination defaults to the source folder; use a different name for that case. A destination path is relative to the source drive. A destination URL must refer to an existing folder. `--timeout` sets the monitor time limit in seconds (1 to 600, default 60).
+For an extra SharePoint host, run `outlook-cli tenant add <name> --host <host.sharepoint.com>`. Ask the user to sign in with `outlook-cli tenant signin <name> --url <folder-url>`. Use the same account profile for sign-in and file access. Do not read or print saved session cookies. If the session expires, ask the user to run the same sign-in command again.
+
+For `files list`, `files download`, `files upload` and `files copy`, use a direct URL or a server-relative path with `--tenant <name>`. For a copy, the flag selects the destination. MCP accepts `tenant` and the same URLs. A browser-session upload or copy previews by default and never overwrites. Use `--create-dirs` or `create_dirs=true` to plan missing folders. Confirm only after the user approves the write. Browser-session transfers are limited to 64 MiB. Do not retry an uncertain write. Check the destination first.
+
+The default Graph `files copy` returns `id`, `name` and `webUrl`. It never overwrites. The destination defaults to the source folder; use a different name for that case. A destination path is relative to the source drive. A destination URL must refer to an existing folder. `--timeout` sets the monitor time limit in seconds (1 to 600, default 60).
 
 Use MCP `files_copy(path, dest=None, name=None, site=None, library=None, timeout=60, confirm=False)` for a preview. Set `confirm=true` only when Ross approves the exact copy. Check the destination after a timeout. Do not retry an uncertain copy automatically.
 

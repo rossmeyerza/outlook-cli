@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -14,12 +15,14 @@ from rich.console import Console
 from rich.table import Table
 
 from .. import config
+from ..browser_files import browser_copy, browser_download, browser_list, browser_location, browser_upload
 from ..errors import CliError, OutlookAPIError, OutlookDraftError
 from ..file_copy import DEFAULT_COPY_TIMEOUT, validate_copy_timeout
 from ..links import ONEDRIVE_HOSTS, SHAREPOINT_HOSTS, looks_like_share_url
 from ..outlook_client import OutlookClient
 from ..parser import add_output_args
 from ..progress import spinner
+from ..sharepoint_tenants import pick_tenant
 from ..token_manager import TokenManager
 
 log = logging.getLogger(__name__)
@@ -458,6 +461,17 @@ def cmd_files_libraries(args) -> None:
 
 
 def cmd_files_list(args) -> None:
+    target = pick_tenant(args.path, getattr(args, 'tenant', None))
+    if target:
+        result = browser_list(browser_location(target, args.path, args.site, args.library))
+        if args.json:
+            _print_json(result)
+        else:
+            console.print(result['location'], markup=False)
+            for item in result['items']:
+                line = f"{item['type']}\t{item['name']}"
+                console.print(f"{line}\t{item['webUrl']}" if args.links else line, markup=False)
+        return
     """List files in OneDrive or a SharePoint site."""
     path: str = getattr(args, "path", "") or ""
     site: str | None = getattr(args, "site", None)
@@ -652,8 +666,26 @@ def apply_file_upload(gc: OutlookClient, plan: dict, folder_id: str) -> dict:
             "confirmed": True, "uploaded": True, "createdFolders": created, "item": _item_summary(item)}
 
 
+def _print_browser_write(args, result: dict) -> None:
+    if args.json:
+        _print_json(result)
+    elif result['confirmed']:
+        console.print(f"Complete: {result['webUrl']}", markup=False)
+    else:
+        console.print(f"{result['operation'].title()} preview: {result['source']} to {result['destination']}", markup=False)
+        for path in result['foldersToCreate']:
+            console.print(f"  Create folder: {path}", markup=False)
+        console.print("Use --yes to confirm.")
+
+
 def cmd_files_upload(args) -> None:
     """Preview an upload or apply an approved upload."""
+    tenant = pick_tenant(args.dest, getattr(args, 'tenant', None))
+    if tenant:
+        target = browser_location(tenant, args.dest, args.site, args.library)
+        result = browser_upload(target, args.file, confirm=args.yes, create_dirs=args.create_dirs, overwrite=args.overwrite)
+        _print_browser_write(args, result)
+        return
     gc = _GraphClient()
     try:
         if args.json:
@@ -701,6 +733,17 @@ def cmd_files_download(args) -> None:
     site: str | None = getattr(args, "site", None)
     overwrite: bool = bool(getattr(args, "overwrite", False))
 
+    tenant = pick_tenant(remote_path, getattr(args, 'tenant', None))
+    if tenant:
+        target = browser_location(tenant, remote_path, site, getattr(args, 'library', None))
+        name, data = browser_download(target)
+        try:
+            output = _download_destination(dest, name)
+            _write_download(output, data, overwrite=overwrite)
+        except OSError as error:
+            raise CliError(str(error)) from error
+        console.print(f"Downloaded {name} to {output}", markup=False)
+        return
     gc = _GraphClient()
     try:
         with spinner(args, "Downloading file..."):
@@ -888,8 +931,25 @@ def apply_file_copy(gc: OutlookClient, plan: dict) -> dict:
                               plan["destination"]["id"], plan["name"], timeout=plan["timeout"])
 
 
+def browser_copy_from_graph(tenant, graph, path, dest, name, site, library, *, confirm, create_dirs):
+    if pick_tenant(path) or pick_tenant(site):
+        raise CliError("Browser-session copy requires a source in the main Graph tenant.")
+    target = browser_location(tenant, dest or '')
+    return browser_copy(target, graph, lambda client: _copy_source(client, path, site, library),
+                        name=name, confirm=confirm, create_dirs=create_dirs)
+
+
 def cmd_files_copy(args) -> None:
     """Copy a file on the server and report the new item."""
+    tenant = pick_tenant(args.dest, getattr(args, 'tenant', None))
+    if tenant:
+        result = browser_copy_from_graph(tenant, lambda: closing(_GraphClient()), args.path, args.dest,
+                                         args.name, args.site, args.library, confirm=args.yes,
+                                         create_dirs=args.create_dirs)
+        _print_browser_write(args, result)
+        return
+    if getattr(args, 'create_dirs', False):
+        raise CliError("Copy supports --create-dirs only for a registered browser-session destination.")
     gc = _GraphClient()
     try:
         with spinner(args, "Copy in progress..."):
@@ -943,6 +1003,7 @@ def _register_cmd_files_list_p(files_sub) -> None:
     cmd_files_list_p.add_argument("--site", metavar="NAME", help="SharePoint site name (partial match)")
     cmd_files_list_p.add_argument("--library", metavar="NAME", help="SharePoint document library name")
     cmd_files_list_p.add_argument("--links", action="store_true", help="Show browser links in table output")
+    cmd_files_list_p.add_argument('--tenant', help='Use a registered SharePoint browser session')
     cmd_files_list_p.set_defaults(func=cmd_files_list)
 
 
@@ -967,6 +1028,7 @@ def _register_cmd_files_upload_p(files_sub) -> None:
     cmd_files_upload_p.add_argument("--overwrite", action="store_true", help="Allow replacement of an existing file")
     cmd_files_upload_p.add_argument("--yes", action="store_true", help="Confirm the upload and any folder creation")
     add_output_args(cmd_files_upload_p)
+    cmd_files_upload_p.add_argument('--tenant', help='Use a registered SharePoint browser session')
     cmd_files_upload_p.set_defaults(func=cmd_files_upload)
 
 
@@ -977,6 +1039,7 @@ def _register_cmd_files_download_p(files_sub) -> None:
     cmd_files_download_p.add_argument("--site", metavar="NAME", help="SharePoint site name")
     cmd_files_download_p.add_argument("--library", metavar="NAME", help="SharePoint document library name")
     cmd_files_download_p.add_argument("--overwrite", action="store_true", help="Overwrite files with matching names")
+    cmd_files_download_p.add_argument('--tenant', help='Use a registered SharePoint browser session')
     cmd_files_download_p.set_defaults(func=cmd_files_download)
 
 
@@ -1015,4 +1078,7 @@ def _register_cmd_files_copy_p(files_sub) -> None:
     parser.add_argument("--site", metavar="NAME", help="SharePoint site name or URL for a source path")
     parser.add_argument("--library", metavar="NAME", help="SharePoint document library name")
     parser.add_argument("--timeout", type=int, default=DEFAULT_COPY_TIMEOUT, help="Copy monitor time limit in seconds (default: 60)")
+    parser.add_argument('--tenant', help='Use a registered browser session for the destination')
+    parser.add_argument('--yes', action='store_true', help='Confirm a copy to a registered browser-session destination')
+    parser.add_argument('--create-dirs', action='store_true', help='Plan missing folders for a browser-session destination')
     parser.set_defaults(func=cmd_files_copy)

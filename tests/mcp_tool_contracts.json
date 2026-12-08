@@ -4058,7 +4058,7 @@
   {
     "name": "files_list",
     "title": null,
-    "description": "List a folder in OneDrive, or in a SharePoint site when `site` is given. With a site and no path or library, lists the site's libraries. Read-only.",
+    "description": "List a folder or the libraries in a Graph site. For a registered SharePoint host, pass a folder URL as path, or pass a server-relative library path and tenant. Read-only.",
     "inputSchema": {
       "properties": {
         "path": {
@@ -4089,6 +4089,18 @@
           ],
           "default": null,
           "title": "Library"
+        },
+        "tenant": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tenant"
         }
       },
       "title": "files_listArguments",
@@ -4175,7 +4187,7 @@
   {
     "name": "files_download",
     "title": null,
-    "description": "Download a file to an absolute local path or directory. Accepts SharePoint/OneDrive URLs, paths and item IDs. A share URL identifies its own site and library. Writes a local file without remote changes.",
+    "description": "Download a file to an absolute local path or directory. For a registered SharePoint host, pass a direct file URL, or pass a server-relative file path and tenant. Browser-session downloads have a 64 MiB limit. No remote changes.",
     "inputSchema": {
       "properties": {
         "item": {
@@ -4214,6 +4226,18 @@
           "default": false,
           "title": "Overwrite",
           "type": "boolean"
+        },
+        "tenant": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tenant"
         }
       },
       "required": [
@@ -4236,7 +4260,7 @@
   {
     "name": "files_upload",
     "title": null,
-    "description": "Preview a local file upload to OneDrive or SharePoint. Set create_dirs=true to plan missing destination folders. The preview lists foldersToCreate in parent-first order. Specify the SharePoint library if there is more than one. Set confirm=true only after approval of the file, destination and any new folders. Replacement also requires overwrite=true. No share link is created. Check for partial changes before you retry a failed upload.",
+    "description": "Preview an upload to OneDrive or SharePoint. For a registered SharePoint host, pass a folder URL as dest, or pass a server-relative folder path and tenant. Browser-session uploads never overwrite and have a 64 MiB limit. Set create_dirs=true to plan missing folders. Set confirm=true only after approval of the file, destination and new folders. Check for partial changes before a retry.",
     "inputSchema": {
       "properties": {
         "file": {
@@ -4286,6 +4310,18 @@
           "default": false,
           "title": "Create Dirs",
           "type": "boolean"
+        },
+        "tenant": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tenant"
         }
       },
       "required": [
@@ -4509,7 +4545,7 @@
   {
     "name": "files_copy",
     "title": null,
-    "description": "Preview a server-side file copy. Use a drive path or a OneDrive/SharePoint URL. The default destination is the source folder. The default name is the source name. A destination path is relative to the source drive. Set confirm=true only after approval. The copy never overwrites. The timeout is for the copy monitor, in seconds. Check the destination after a timeout before you retry.",
+    "description": "Preview a file copy without overwrite. For a registered SharePoint destination, pass a folder URL as dest, or pass a server-relative folder path and tenant. This transfer downloads from the main Graph tenant and uploads through the saved session. It has a 64 MiB limit. Set create_dirs=true to plan new folders for a browser-session destination. Set confirm=true only after approval. For Graph copies, timeout is the copy monitor limit in seconds.",
     "inputSchema": {
       "properties": {
         "path": {
@@ -4572,6 +4608,23 @@
         "confirm": {
           "default": false,
           "title": "Confirm",
+          "type": "boolean"
+        },
+        "tenant": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tenant"
+        },
+        "create_dirs": {
+          "default": false,
+          "title": "Create Dirs",
           "type": "boolean"
         }
       },

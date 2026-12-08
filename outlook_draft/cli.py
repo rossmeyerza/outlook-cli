@@ -22,6 +22,7 @@ from .commands import (
     signature,
     tasks,
     teams,
+    tenant,
 )
 from .errors import CliError, OutlookDraftError
 from .parser import add_output_args
@@ -164,6 +165,7 @@ def build_parser(account_override: str | None = None) -> argparse.ArgumentParser
     account.register_mailbox(sub)
     account.register_auth(sub)
     files.register(sub)
+    tenant.register(sub)
     copilot.register(sub)
     signature.register(sub)
     gateway_parser.register(sub)
