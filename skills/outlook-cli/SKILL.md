@@ -289,7 +289,9 @@ Writes preview unless you add `--yes`. Writes never retry, and updates send the 
 
 ## Teams
 
-Teams support is for browsing and downloading attachments/links. Send with `outlook-cli teams send <chat-ref> "message" --yes` only when Ross explicitly asks.
+Send with `outlook-cli teams send <chat-ref> "message" --yes` only when Ross explicitly asks.
+
+Use `outlook-cli teams edit <chat-ref> <message-id> --content "Replacement"` to preview a change to Ross's own message. Pass `--html` for HTML. Review both bodies before you use `--yes` with Ross's approval. MCP `teams_edit` uses full chat and message IDs and requires `confirm=true` to apply the edit. The command refuses other senders, deleted messages, attachments, inline images and mentions.
 
 ```bash
 outlook-cli teams list --count 20

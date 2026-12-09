@@ -4782,5 +4782,58 @@
     "annotations": null,
     "meta": null,
     "execution": null
+  },
+  {
+    "name": "teams_edit",
+    "title": null,
+    "description": "Preview the old and new body of a Teams message sent by the signed-in user. Use full chat and message IDs. Set html=true for HTML. Attachments, inline images and mentions are not supported. Set confirm=true only after approval of the edit. Never retry an uncertain result automatically.",
+    "inputSchema": {
+      "properties": {
+        "chat_id": {
+          "title": "Chat Id",
+          "type": "string"
+        },
+        "message_id": {
+          "title": "Message Id",
+          "type": "string"
+        },
+        "content": {
+          "title": "Content",
+          "type": "string"
+        },
+        "html": {
+          "default": false,
+          "title": "Html",
+          "type": "boolean"
+        },
+        "confirm": {
+          "default": false,
+          "title": "Confirm",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "chat_id",
+        "message_id",
+        "content"
+      ],
+      "title": "teams_editArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": true,
+      "title": "teams_editDictOutput",
+      "type": "object"
+    },
+    "icons": null,
+    "annotations": {
+      "title": null,
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "meta": null,
+    "execution": null
   }
 ]

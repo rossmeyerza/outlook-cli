@@ -59,7 +59,7 @@ def _tool_enabled(name: str) -> bool:
     readonly, no_send = active.readonly, active.no_send
     if readonly and name not in READ_ONLY_TOOLS:
         return False
-    if no_send and name in {"mail_send", "draft_send", "teams_send", "teams_new", "copilot_ask", "copilot_app"}:
+    if no_send and name in {"mail_send", "draft_send", "teams_send", "teams_edit", "teams_new", "copilot_ask", "copilot_app"}:
         return False
     return command_allowed(name, os.environ.get("OUTLOOK_CLI_ENABLE_TOOLS") or None,
                            os.environ.get("OUTLOOK_CLI_DISABLE_TOOLS") or None)

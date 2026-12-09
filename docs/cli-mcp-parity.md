@@ -15,11 +15,11 @@ MCP tools normally require full IDs.
 Safety controls can differ even when the main capability is full.
 Presence in this table does not prove that the active account has the required permissions.
 
-There are **122 executable parser paths** and **125 distinct operations** in the table.
+There are **123 executable parser paths** and **126 distinct operations** in the table.
 `auth` uses four positional operation choices rather than four subparsers, which accounts for the difference.
 The parser registers no command aliases.
-The MCP server registers **92 tools**.
-All **76 CLI operations** in mail, drafts, calendar, contacts, tasks, Teams, OneDrive and SharePoint have MCP equivalents.
+The MCP server registers **93 tools**.
+All **77 CLI operations** in mail, drafts, calendar, contacts, tasks, Teams, OneDrive and SharePoint have MCP equivalents.
 Equivalent options can use different names or several tool calls.
 Confirmation and local-path safeguards remain stricter in MCP.
 Account administration, mailbox settings and Copilot are outside this parity change.
@@ -37,7 +37,7 @@ Account administration, mailbox settings and Copilot are outside this parity cha
 | Contacts | 4 |
 | Tasks | 5 |
 | Planner | 16 |
-| Teams | 11 |
+| Teams | 12 |
 | Mailbox | 2 |
 | Files | 9 |
 | Copilot | 7 |
@@ -45,7 +45,7 @@ Account administration, mailbox settings and Copilot are outside this parity cha
 | Gateway | 3 |
 | Shell completion | 1 |
 | MCP process | 1 |
-| **Total** | **125** |
+| **Total** | **126** |
 
 ## Account, authentication and configuration
 
@@ -220,6 +220,7 @@ Updates send the current etag, so a concurrent edit fails and is not overwritten
 | `teams download-attachments` | Full | `teams_download_attachments` | Selector and overwrite; caller controls the scan; absolute destination required. |
 | `teams download-inline-image` | Full | `teams_download_inline_image` | Downloads one hosted raster image by chat, message and image ID. MCP requires an absolute local file path. |
 | `teams send` | Full | `teams_send` | Message, HTML, attachments, inline images and upload folder; previews unless confirmed. |
+| `teams edit` | Full | `teams_edit` | Edits the text or HTML body of your own chat message. Previews the old and new body before confirmation. |
 | `teams new` | Full | `teams_new` | Recipients, group topic and media; previews unless confirmed. |
 
 A file preview resolves the existing folder and the intended recipients without remote changes.

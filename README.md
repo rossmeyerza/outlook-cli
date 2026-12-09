@@ -259,6 +259,8 @@ outlook-cli teams messages 1 -n 20
 
 Lists and searches Teams chats, shows chat details, and reads messages. `teams messages` fetches the newest messages first and follows Graph paging, so long chats show recent messages and `--count` above 50 works; CLI and MCP results show the newest message first. MCP message and attachment scans now accept the caller's count and use the client's pagination. `teams search` matches chat topics and participants, then caches the matching chats so `teams show <n>` and `teams messages <n>` work from the search result list. `teams list` sorts by the latest received user message, ignoring system events and your own messages where identifiable. Sending is enabled but guarded: `draft send <n>`, `mail send --to ... -s ... -b ...` `teams send <chat> <msg>` and `teams new --to <person> <msg>` print a preview and send nothing unless `--yes` is passed. `teams new` starts a 1:1 chat (or reuses the existing one) or, with two or more `--to` recipients, a new group chat, then sends the first message. Prefer drafts for email and only pass `--yes` when Ross has explicitly asked to send.
 
+Use `outlook-cli teams edit <chat> <message-id> --content "New text"` to preview an edit to your own message. Add `--yes` to apply the edit, or `--html` for HTML. The `teams_edit` MCP tool also previews before confirmation. See [Teams message edits](docs/teams-message-edits.md).
+
 `teams send` and `teams new` also accept repeatable `--attach` and `--image` options.
 File attachments use an existing OneDrive folder and named chat-member access.
 Inline images use Teams hosted content.
@@ -545,7 +547,7 @@ Tools (all IDs are full Outlook or Graph IDs; numeric index caches are not used)
 - Files: `files_sites`, `files_libraries`, `files_list`, `files_search`, `files_download`, `files_upload`, `files_mkdir`, `files_rename`, `files_move`, `files_copy`
 - Copilot: `copilot_ask` (prompt with optional `files`; pass `conversation_id` for a follow-up). Not read-only: Copilot can take actions with its own tools. The result lists `toolCalls` and `pendingConfirmations`. The tool never confirms an action.
 - Auth: `auth_status` (read-only)
-- Sending: `mail_send`, `draft_send`, `teams_send` (preview by default; requires `confirm=true` to send)
+- Sending and Teams edits: `mail_send`, `draft_send`, `teams_send`, `teams_edit` (preview by default; require `confirm=true` to apply)
 
 Side effects to know about: `cal_create` with attendees emails invitations immediately, and `cal_respond` with `send_response` true emails the organizer.
 

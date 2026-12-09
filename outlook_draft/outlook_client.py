@@ -1032,6 +1032,11 @@ class OutlookClient(MailComposeMixin, MailOrganiseMixin, MailQueryMixin, Directo
     def get_teams_message(self, chat_id: str, message_id: str) -> dict[str, Any]:
         return self._request("GET", message_path(chat_id, message_id)).json()
 
+    def update_teams_message(self, chat_id: str, message_id: str, content: str, *, content_type: str) -> None:
+        """Replace only the message body without automatic retries."""
+        self._request("PATCH", message_path(chat_id, message_id),
+                      json_body={"body": {"contentType": content_type, "content": content}}, max_retries=0)
+
     def get_teams_inline_image(self, chat_id: str, message_id: str, image_id: str) -> bytes:
         return self._request("GET", image_path(chat_id, message_id, image_id)).content
 
