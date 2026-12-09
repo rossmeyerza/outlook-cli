@@ -66,7 +66,8 @@ def _can_send(method: str, path: str) -> bool:
     if segments[-1] in actions:
         return True
     if "chats" in segments or "channels" in segments:
-        return method == "POST" and segments[-1] in {"messages", "replies"}
+        return ((method == "POST" and segments[-1] in {"messages", "replies"})
+                or (method == "PATCH" and "messages" in segments[:-1]))
     # Event changes can send invitations or updates without a separate send request.
     return "events" in segments and method in {"POST", "PATCH", "PUT", "DELETE"}
 

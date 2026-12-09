@@ -218,8 +218,11 @@ outlook-cli cal create "Subject" "2026-06-01 14:00" "2026-06-01 14:30" \
 outlook-cli cal update 1 --start "2026-06-01 15:00" --end "2026-06-01 15:30"
 outlook-cli cal update 1 --teams
 outlook-cli cal update 1 --no-teams
+outlook-cli cal update 1 --add-attendee optional:guest@example.com --remove-attendee previous@example.com
 outlook-cli cal delete 1
 ```
+
+`cal update` and `cal_update` preview changes and expected recipients. Confirm with `--yes` or `confirm=true` only after Ross approves. Use a bare email or `optional:email` for each addition. A bare email adds a required attendee. A single update can change the time and the attendees. Use `--allow-series` or `allow_series=true` only for an approved whole-series change.
 
 Invitation responses:
 
@@ -286,7 +289,9 @@ Writes preview unless you add `--yes`. Writes never retry, and updates send the 
 
 ## Teams
 
-Teams support is for browsing and downloading attachments/links. Send with `outlook-cli teams send <chat-ref> "message" --yes` only when Ross explicitly asks.
+Send with `outlook-cli teams send <chat-ref> "message" --yes` only when Ross explicitly asks.
+
+Use `outlook-cli teams edit <chat-ref> <message-id> --content "Replacement"` to preview a change to Ross's own message. Pass `--html` for HTML. Review both bodies before you use `--yes` with Ross's approval. MCP `teams_edit` uses full chat and message IDs and requires `confirm=true` to apply the edit. The command refuses other senders, deleted messages, attachments, inline images and mentions.
 
 ```bash
 outlook-cli teams list --count 20

@@ -2155,7 +2155,7 @@
   {
     "name": "cal_update",
     "title": null,
-    "description": "Preview calendar edits. Omitted fields stay unchanged; empty location/body clears them. Time edits require both start and end. Updates can notify attendees. Set confirm=true only after approval of the event, changes and notifications. A series master also requires allow_series=true. Never retry uncertain writes automatically.",
+    "description": "Preview calendar edits and expected recipients. For add_attendee use email, required:email or optional:email. For remove_attendee use email. Only the organiser can edit attendees. Pass both start and end to move the event in the same update. Set confirm=true after approval of the changes and notifications. A series master also requires allow_series=true. Use expected_change_key to check the preview version. Never retry uncertain writes automatically.",
     "inputSchema": {
       "properties": {
         "event_id": {
@@ -2255,6 +2255,36 @@
           ],
           "default": null,
           "title": "Expected Change Key"
+        },
+        "add_attendee": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Add Attendee"
+        },
+        "remove_attendee": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Remove Attendee"
         }
       },
       "required": [
@@ -4750,6 +4780,59 @@
     },
     "icons": null,
     "annotations": null,
+    "meta": null,
+    "execution": null
+  },
+  {
+    "name": "teams_edit",
+    "title": null,
+    "description": "Preview the old and new body of a Teams message sent by the signed-in user. Use full chat and message IDs. Set html=true for HTML. Attachments, inline images and mentions are not supported. Set confirm=true only after approval of the edit. Never retry an uncertain result automatically.",
+    "inputSchema": {
+      "properties": {
+        "chat_id": {
+          "title": "Chat Id",
+          "type": "string"
+        },
+        "message_id": {
+          "title": "Message Id",
+          "type": "string"
+        },
+        "content": {
+          "title": "Content",
+          "type": "string"
+        },
+        "html": {
+          "default": false,
+          "title": "Html",
+          "type": "boolean"
+        },
+        "confirm": {
+          "default": false,
+          "title": "Confirm",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "chat_id",
+        "message_id",
+        "content"
+      ],
+      "title": "teams_editArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": true,
+      "title": "teams_editDictOutput",
+      "type": "object"
+    },
+    "icons": null,
+    "annotations": {
+      "title": null,
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
     "meta": null,
     "execution": null
   }

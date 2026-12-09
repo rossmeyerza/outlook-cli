@@ -14,6 +14,7 @@ from ..availability import (
     make_options,
 )
 from ..calendar_time import calendar_window, outlook_datetime, parse_local_datetime
+from ..calendar_updates import attendee_changes, change_event, event_scope
 from ..commands.calendar import _event_recurrence, _event_summary, _event_when
 from .clients import clamp, outlook_client
 from .shaping import JsonDict, address, body_text, truncate
@@ -217,19 +218,8 @@ def cal_respond(
     }
 
 
-def _change_scope(event: JsonDict) -> str:
-    kind = event.get("Type")
-    if kind == "SeriesMaster":
-        return "series"
-    if kind in {"Occurrence", "Exception"}:
-        return "occurrence"
-    if kind == "SingleInstance" and not event.get("SeriesMasterId") and not event.get("Recurrence"):
-        return "single"
-    return "unknown"
-
-
 def _change_preview(event: JsonDict, event_id: str, operation: str, allow_series: bool, comment: str) -> JsonDict:
-    scope = _change_scope(event)
+    scope = event_scope(event)
     organiser = event.get("IsOrganizer")
     attendees_known = isinstance(event.get("Attendees"), list)
     attendees = event["Attendees"] if attendees_known else []
@@ -242,8 +232,6 @@ def _change_preview(event: JsonDict, event_id: str, operation: str, allow_series
         reasons.append("This event is a whole series. Set allow_series=true only after explicit approval for the whole series.")
     if operation == "delete" and attendees and organiser is not False:
         reasons.append("Use cal_cancel for an organiser meeting with attendees; deletion can send cancellation notices.")
-    if operation == "update" and attendees and type(organiser) is not bool:
-        reasons.append("Cannot determine whether this update notifies attendees.")
     if operation == "cancel":
         if organiser is not True:
             reasons.append("Only the organiser can cancel this meeting. Use cal_respond to decline an invitation.")
@@ -313,28 +301,23 @@ def cal_rooms(room_list: str | None = None) -> list[JsonDict]:
 def cal_update(event_id: str, subject: str | None = None, start: str | None = None,
                end: str | None = None, location: str | None = None, body: str | None = None,
                online_meeting: bool | None = None, confirm: bool = False, allow_series: bool = False,
-               expected_change_key: str | None = None) -> JsonDict:
-    """Preview calendar edits. Omitted fields stay unchanged; empty location/body clears them. Time edits require both start and end. Updates can notify attendees. Set confirm=true only after approval of the event, changes and notifications. A series master also requires allow_series=true. Never retry uncertain writes automatically."""
+               expected_change_key: str | None = None, add_attendee: list[str] | None = None,
+               remove_attendee: list[str] | None = None) -> JsonDict:
+    """Preview calendar edits and expected recipients. For add_attendee use email, required:email or optional:email. For remove_attendee use email. Only the organiser can edit attendees. Pass both start and end to move the event in the same update. Set confirm=true after approval of the changes and notifications. A series master also requires allow_series=true. Use expected_change_key to check the preview version. Never retry uncertain writes automatically."""
     require_id(event_id, "event_id")
+    edits = attendee_changes(add_attendee, remove_attendee)
     if (start is None) != (end is None):
         raise ValueError("Time edits require both start and end.")
     fields = {key: value for key, value in dict(subject=subject, location=location, body=body,
               is_online_meeting=online_meeting).items() if value is not None}
     if start is not None:
         fields["start_dt"], fields["end_dt"] = _parse_range(start, end)
-    if not fields:
-        raise ValueError("Supply at least one event field to change.")
+    if not fields and not edits:
+        raise ValueError("Supply at least one event field or attendee change.")
     with outlook_client() as client:
-        event = client.get_event(event_id)
-        result = _change_preview(event, event_id, "update", allow_series, "")
-        result.update(changes=fields, updated=False, willNotifyAttendees=bool(event.get("Attendees")) and event.get("IsOrganizer") is True)
-        if confirm is True:
-            if not result["canApply"]:
-                raise ValueError(" ".join(result["reasons"]))
-            if expected_change_key is not None and event.get("ChangeKey") != expected_change_key:
-                raise ValueError("The event changed after the preview. Review a fresh preview.")
-            result.update(confirmed=True, updated=True, event=_summary(client.update_event(event_id, **fields)))
-    return result
+        result = change_event(client, event_id, fields, edits, confirm=confirm is True,
+                              allow_series=allow_series, expected_change_key=expected_change_key)
+    return {**result, "event": _summary(result["event"]), "comment": "", "deleted": False, "cancelled": False}
 
 
 TOOLS = [cal_agenda, cal_get, cal_availability, cal_find_time, cal_create, cal_respond, cal_delete, cal_cancel, cal_rooms, cal_update]

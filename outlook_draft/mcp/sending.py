@@ -10,6 +10,7 @@ from ..email_markdown import EmailBodyFormat, is_html_format
 from ..formatting import compose_email_html, parse_recipients
 from ..mail_compose import encode_attachments
 from ..signatures import load_signature
+from ..teams_edit import edit_message
 from ..teams_media import (
     DEFAULT_UPLOAD_FOLDER,
     media_plan,
@@ -154,4 +155,10 @@ def teams_new(
     return result
 
 
-TOOLS = [mail_send, draft_send, teams_send, teams_new]
+def teams_edit(chat_id: str, message_id: str, content: str, html: bool = False, confirm: bool = False) -> JsonDict:
+    """Preview the old and new body of a Teams message sent by the signed-in user. Use full chat and message IDs. Set html=true for HTML. Attachments, inline images and mentions are not supported. Set confirm=true only after approval of the edit. Never retry an uncertain result automatically."""
+    with graph_client() as client:
+        return edit_message(client, chat_id, message_id, content, html=html, confirm=confirm)
+
+
+TOOLS = [mail_send, draft_send, teams_send, teams_new, teams_edit]

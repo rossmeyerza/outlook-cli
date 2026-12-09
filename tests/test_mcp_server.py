@@ -28,7 +28,7 @@ EXPECTED_TOOLS = {
     "teams_list", "teams_search", "teams_messages", "teams_attachments", "teams_download_attachments",
     "teams_download_inline_image",
     "files_sites", "files_libraries", "files_list", "files_search", "files_download", "files_copy",
-    "copilot_ask", "copilot_app", "auth_status", "mail_send", "draft_send", "teams_send", "teams_new",
+    "copilot_ask", "copilot_app", "auth_status", "mail_send", "draft_send", "teams_send", "teams_new", "teams_edit",
     "mail_download_links", "cal_rooms", "cal_update", "contact_create", "contact_update",
     "task_update", "task_delete", "teams_get", "teams_self", "files_upload", "files_mkdir", "files_rename", "files_move",
     "planner_plans", "planner_buckets", "planner_tasks", "planner_task_get", "planner_task_create",
@@ -61,7 +61,7 @@ def test_only_approved_send_and_destructive_tools_are_registered():
         assert not any(word in name for word in forbidden), name
     tools = asyncio.run(build_server().list_tools())
     for tool in tools:
-        if tool.name.endswith("_send") or tool.name == "teams_new":
+        if tool.name.endswith("_send") or tool.name in {"teams_new", "teams_edit"}:
             assert tool.inputSchema["properties"]["confirm"]["default"] is False
             assert tool.annotations.idempotentHint is False
             assert tool.annotations.destructiveHint is True

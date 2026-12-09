@@ -20,6 +20,7 @@ from ..links import extract_links_from_html, looks_like_share_url
 from ..parser import _add_yes_arg, add_output_args
 from ..progress import spinner
 from ..teams_activity import activity_fields, activity_time, is_system_event
+from ..teams_edit import edit_message
 from ..teams_inline import inline_image_ids, is_supported_image
 from . import teams_media as media_commands
 from .files import _write_download
@@ -531,6 +532,25 @@ def cmd_teams_send(args: argparse.Namespace) -> None:
         client.close()
 
 
+def cmd_teams_edit(args: argparse.Namespace) -> None:
+    chat_id = _resolve_teams_chat_id(args, args.chat_id)
+    try:
+        with closing(runtime.get_graph_client()) as client, spinner(args, "Checking Teams message..."):
+            result = edit_message(client, chat_id, args.message_id, args.content, html=args.html, confirm=args.yes)
+    except (OutlookAPIError, ValueError) as error:
+        raise CliError(str(error)) from error
+    if args.json:
+        runtime.print_json(result)
+    elif result['edited']:
+        runtime.console.print("Teams message updated.")
+    else:
+        old, new = result['oldBody'], result['newBody']
+        runtime.console.print(f"Teams edit preview: chat {chat_id}, message {args.message_id}", markup=False)
+        runtime.console.print(f"Old ({old['contentType']}): {old['content']}", markup=False, highlight=False)
+        runtime.console.print(f"New ({new['contentType']}): {new['content']}", markup=False, highlight=False)
+        runtime.console.print("Use --yes to confirm.")
+
+
 def cmd_teams_new(args: argparse.Namespace) -> None:
     if getattr(args, "attach", None) or getattr(args, "image", None):
         return media_commands.cmd_new(args)
@@ -799,6 +819,7 @@ def register(sub) -> None:
     _register_cmd_teams_attachments_cmd(teams_sub)
     _register_cmd_teams_download_attachments_cmd(teams_sub)
     _register_cmd_teams_send_cmd(teams_sub)
+    _register_cmd_teams_edit_cmd(teams_sub)
     _register_cmd_teams_new_cmd(teams_sub)
 
 
@@ -888,6 +909,17 @@ def _register_cmd_teams_download_attachments_cmd(teams_sub) -> None:
     cmd_teams_download_attachments_cmd.set_defaults(
         func=cmd_teams_download_attachments,
     )
+
+
+def _register_cmd_teams_edit_cmd(teams_sub) -> None:
+    parser = teams_sub.add_parser("edit", help="Edit a Teams message you sent")
+    parser.add_argument("chat_id", help="Chat index, cached ID suffix, or full ID")
+    parser.add_argument("message_id", help="Full message ID from teams messages")
+    parser.add_argument("--content", required=True, help="Replacement text or HTML")
+    parser.add_argument("--html", action="store_true", help="Treat the replacement as HTML")
+    parser.add_argument("--yes", action="store_true", help="Confirm the message edit")
+    add_output_args(parser)
+    parser.set_defaults(func=cmd_teams_edit)
 
 
 def _register_cmd_teams_send_cmd(teams_sub) -> None:

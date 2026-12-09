@@ -165,6 +165,7 @@ outlook-cli cal availability --attendee someone@example.com --start "2026-04-10 
 outlook-cli cal find-time --attendee a@example.com --attendee b@example.com --start "2026-04-10 09:00" --end "2026-04-17 17:00" --duration 30  # slots, best first
 outlook-cli cal find-time --attendee someone@example.com --start "2026-04-10 09:00" --end "2026-04-10 17:00" --outlook  # Outlook's own suggestions
 outlook-cli cal update 1 --start "2026-04-10 15:00" --end "2026-04-10 15:30" --location "Teams"
+outlook-cli cal update 1 --add-attendee optional:guest@example.com --remove-attendee previous@example.com
 outlook-cli cal delete 1                # delete by index from agenda
 outlook-cli cal accept 1                # accept an invitation
 outlook-cli cal tentative 1             # tentatively accept an invitation
@@ -174,6 +175,8 @@ outlook-cli cal cancel 1 -m "Cancelled due to conflict" # cancel an event you or
 ```
 
 With `--start` and `--end`, `cal agenda` reads any date range, also in the past. Each takes an ISO date (`2026-11-16`) or datetime (`2026-11-16T09:00`) in `LOCAL_TIMEZONE`. A date-only `--end` is inclusive. A range returns every event unless you give `--count`; the default 20-event limit applies only to the `--days` look-ahead. Do not use `--days` with `--start` or `--end`. The CLI rejects a range with only one bound or a start that is not before the end. JSON output includes `isAllDay`, `isCancelled`, `showAs` (for example `Busy`, `Tentative` or `Free`) and `responseStatus` (for example `Accepted`, `Organizer`, `NotResponded` or `TentativelyAccepted`). A range leaves out an all-day event from another time zone when its dates are outside the range.
+
+`cal update` and `cal_update` preview changes and expected recipients. Confirm with `--yes` or `confirm=true`. Only the organiser can edit attendees. See [calendar updates](docs/calendar-updates.md) for notification and recurrence rules.
 
 Results from `cal agenda` are cached to disk so `cal show <n>`, `cal update <n>`, `cal delete <n>`, `cal accept <n>`, `cal tentative <n>`, `cal decline <n>`, and `cal cancel <n>` work across invocations. Room discovery is tenant/token dependent; use `cal availability` or `cal find-time` with known room email addresses if `cal rooms` is unavailable.
 
@@ -255,6 +258,8 @@ outlook-cli teams messages 1 -n 20
 ```
 
 Lists and searches Teams chats, shows chat details, and reads messages. `teams messages` fetches the newest messages first and follows Graph paging, so long chats show recent messages and `--count` above 50 works; CLI and MCP results show the newest message first. MCP message and attachment scans now accept the caller's count and use the client's pagination. `teams search` matches chat topics and participants, then caches the matching chats so `teams show <n>` and `teams messages <n>` work from the search result list. `teams list` sorts by the latest received user message, ignoring system events and your own messages where identifiable. Sending is enabled but guarded: `draft send <n>`, `mail send --to ... -s ... -b ...` `teams send <chat> <msg>` and `teams new --to <person> <msg>` print a preview and send nothing unless `--yes` is passed. `teams new` starts a 1:1 chat (or reuses the existing one) or, with two or more `--to` recipients, a new group chat, then sends the first message. Prefer drafts for email and only pass `--yes` when Ross has explicitly asked to send.
+
+Use `outlook-cli teams edit <chat> <message-id> --content "New text"` to preview an edit to your own message. Add `--yes` to apply the edit, or `--html` for HTML. The `teams_edit` MCP tool also previews before confirmation. See [Teams message edits](docs/teams-message-edits.md).
 
 `teams send` and `teams new` also accept repeatable `--attach` and `--image` options.
 File attachments use an existing OneDrive folder and named chat-member access.
@@ -542,7 +547,7 @@ Tools (all IDs are full Outlook or Graph IDs; numeric index caches are not used)
 - Files: `files_sites`, `files_libraries`, `files_list`, `files_search`, `files_download`, `files_upload`, `files_mkdir`, `files_rename`, `files_move`, `files_copy`
 - Copilot: `copilot_ask` (prompt with optional `files`; pass `conversation_id` for a follow-up). Not read-only: Copilot can take actions with its own tools. The result lists `toolCalls` and `pendingConfirmations`. The tool never confirms an action.
 - Auth: `auth_status` (read-only)
-- Sending: `mail_send`, `draft_send`, `teams_send` (preview by default; requires `confirm=true` to send)
+- Sending and Teams edits: `mail_send`, `draft_send`, `teams_send`, `teams_edit` (preview by default; require `confirm=true` to apply)
 
 Side effects to know about: `cal_create` with attendees emails invitations immediately, and `cal_respond` with `send_response` true emails the organizer.
 
