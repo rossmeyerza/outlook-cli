@@ -685,8 +685,10 @@ class OutlookClient(MailComposeMixin, MailOrganiseMixin, MailQueryMixin, Directo
         body: str | None = None,
         is_online_meeting: bool | None = None,
         online_meeting_provider: str = "teamsForBusiness",
+        attendees: list[dict[str, Any]] | None = None,
+        if_match: str | None = None,
     ) -> dict[str, Any]:
-        """Update a calendar event."""
+        """Update a calendar event without automatic retries."""
         payload: dict[str, Any] = {}
         if subject is not None:
             payload["Subject"] = subject
@@ -702,7 +704,11 @@ class OutlookClient(MailComposeMixin, MailOrganiseMixin, MailQueryMixin, Directo
             payload["IsOnlineMeeting"] = bool(is_online_meeting)
             if is_online_meeting:
                 payload["OnlineMeetingProvider"] = online_meeting_provider
-        resp = self._request("PATCH", f"/me/events/{quote(event_id, safe='')}", json_body=payload, max_retries=0)
+        if attendees is not None:
+            payload["Attendees"] = attendees
+        headers = {"If-Match": if_match} if if_match else None
+        resp = self._request("PATCH", f"/me/events/{quote(event_id, safe='')}", json_body=payload,
+                             extra_headers=headers, max_retries=0)
         return resp.json() if resp.content else {}
 
     def delete_event(self, event_id: str) -> None:

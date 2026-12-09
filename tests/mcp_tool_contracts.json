@@ -2155,7 +2155,7 @@
   {
     "name": "cal_update",
     "title": null,
-    "description": "Preview calendar edits. Omitted fields stay unchanged; empty location/body clears them. Time edits require both start and end. Updates can notify attendees. Set confirm=true only after approval of the event, changes and notifications. A series master also requires allow_series=true. Never retry uncertain writes automatically.",
+    "description": "Preview calendar edits and expected recipients. For add_attendee use email, required:email or optional:email. For remove_attendee use email. Only the organiser can edit attendees. Pass both start and end to move the event in the same update. Set confirm=true after approval of the changes and notifications. A series master also requires allow_series=true. Use expected_change_key to check the preview version. Never retry uncertain writes automatically.",
     "inputSchema": {
       "properties": {
         "event_id": {
@@ -2255,6 +2255,36 @@
           ],
           "default": null,
           "title": "Expected Change Key"
+        },
+        "add_attendee": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Add Attendee"
+        },
+        "remove_attendee": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Remove Attendee"
         }
       },
       "required": [

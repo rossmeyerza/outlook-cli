@@ -144,7 +144,7 @@ Markdown is the default input format.
 | `cal rooms` | Full | `cal_rooms` | Discovers rooms, optionally within a room list; tenant support and permissions still apply. |
 | `cal availability` | Full | `cal_availability` | Interval, workday, weekdays, tentative treatment and optional raw schedule data. |
 | `cal find-time` | Full | `cal_find_time` | Calculated slots or native Outlook suggestions through outlook=true. |
-| `cal update` | Full | `cal_update` | Preview, confirmation and series controls; subject, times, location, body and online-meeting state. |
+| `cal update` | Full | `cal_update` | Preview expected notifications and confirm changes. Add or remove attendees and change event fields in one call. |
 | `cal delete` | Full | `cal_delete`, `cal_cancel` | New guarded tools; organiser meetings with attendees require explicit cancellation through `cal_cancel`. |
 | `cal accept` | Full | `cal_respond` | Use response accept; supports comment and the send-response flag. |
 | `cal decline` | Full | `cal_respond` | Use response decline; supports comment and the send-response flag. |
@@ -156,7 +156,7 @@ A whole-series operation also requires `allow_series=true` and explicit approval
 An occurrence ID affects only that occurrence; the tool does not follow its series-master ID automatically.
 An optional `expected_change_key` rejects a changed event after a preview.
 These tools disable automatic retries for writes.
-The CLI update, delete and cancel commands retain their existing immediate behaviour.
+The CLI update command also requires confirmation. The CLI delete and cancel commands retain their existing immediate behaviour.
 
 `cal_respond` defaults to send_response true, which emails the organiser.
 It has no separate confirmation argument.

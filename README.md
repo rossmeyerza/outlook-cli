@@ -165,6 +165,7 @@ outlook-cli cal availability --attendee someone@example.com --start "2026-04-10 
 outlook-cli cal find-time --attendee a@example.com --attendee b@example.com --start "2026-04-10 09:00" --end "2026-04-17 17:00" --duration 30  # slots, best first
 outlook-cli cal find-time --attendee someone@example.com --start "2026-04-10 09:00" --end "2026-04-10 17:00" --outlook  # Outlook's own suggestions
 outlook-cli cal update 1 --start "2026-04-10 15:00" --end "2026-04-10 15:30" --location "Teams"
+outlook-cli cal update 1 --add-attendee optional:guest@example.com --remove-attendee previous@example.com
 outlook-cli cal delete 1                # delete by index from agenda
 outlook-cli cal accept 1                # accept an invitation
 outlook-cli cal tentative 1             # tentatively accept an invitation
@@ -174,6 +175,8 @@ outlook-cli cal cancel 1 -m "Cancelled due to conflict" # cancel an event you or
 ```
 
 With `--start` and `--end`, `cal agenda` reads any date range, also in the past. Each takes an ISO date (`2026-11-16`) or datetime (`2026-11-16T09:00`) in `LOCAL_TIMEZONE`. A date-only `--end` is inclusive. A range returns every event unless you give `--count`; the default 20-event limit applies only to the `--days` look-ahead. Do not use `--days` with `--start` or `--end`. The CLI rejects a range with only one bound or a start that is not before the end. JSON output includes `isAllDay`, `isCancelled`, `showAs` (for example `Busy`, `Tentative` or `Free`) and `responseStatus` (for example `Accepted`, `Organizer`, `NotResponded` or `TentativelyAccepted`). A range leaves out an all-day event from another time zone when its dates are outside the range.
+
+`cal update` and `cal_update` preview changes and expected recipients. Confirm with `--yes` or `confirm=true`. Only the organiser can edit attendees. See [calendar updates](docs/calendar-updates.md) for notification and recurrence rules.
 
 Results from `cal agenda` are cached to disk so `cal show <n>`, `cal update <n>`, `cal delete <n>`, `cal accept <n>`, `cal tentative <n>`, `cal decline <n>`, and `cal cancel <n>` work across invocations. Room discovery is tenant/token dependent; use `cal availability` or `cal find-time` with known room email addresses if `cal rooms` is unavailable.
 

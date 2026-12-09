@@ -18,6 +18,7 @@ from ..availability import (
 )
 from ..cache import CAL_CACHE, save_cache
 from ..calendar_time import calendar_window, outlook_datetime, parse_local_datetime
+from ..calendar_updates import attendee_changes, change_event
 from ..errors import CliError, OutlookAPIError
 from ..formatting import html_to_text
 from ..parser import add_output_args
@@ -458,44 +459,55 @@ def cmd_cal_find_time(args: argparse.Namespace) -> None:
     runtime.console.print(table)
 
 
+def _print_update(result: dict) -> None:
+    console = runtime.console
+    label = "Updated event" if result["updated"] else "Calendar update preview"
+    console.print(f"{label}: {result['event']['subject']} ({result['scope']})", markup=False)
+    for field, value in result['changes'].items():
+        console.print(f"  {field}: {value}", markup=False)
+    for action, people in result['notifications'].items():
+        if people:
+            addresses = ', '.join(p['address'] + (f" ({p['type']})" if p['type'] else '') for p in people)
+            console.print(f"  {action}: {addresses}", markup=False)
+    if not result['willNotifyAttendees']:
+        console.print("  No attendee notifications expected.")
+    for reason in result['reasons']:
+        console.print(reason, markup=False)
+    if not result['confirmed'] and result['canApply']:
+        console.print("Use --yes to confirm. Use --expected-change-key to check the preview version.")
+        if result['changeKey']:
+            console.print(f"  Change key: {result['changeKey']}", markup=False)
+
+
 def cmd_cal_update(args: argparse.Namespace) -> None:
-    """Update a calendar event."""
-    teams_change = args.teams is not None
-    if not any([
-        args.subject,
-        args.start,
-        args.end,
-        args.location is not None,
-        args.body is not None,
-        teams_change,
-    ]):
-        raise CliError("[red]Provide at least one field to update.[/]")
-    if bool(args.start) != bool(args.end):
-        raise CliError("[red]Provide both --start and --end when changing time.[/]")
-
-    start_local = end_local = None
-    if args.start and args.end:
-        start_local, end_local = _parse_event_datetimes(args)
-
-    client = runtime.get_client()
-    event_id = _resolve_cal_id(client, args.event_id)
+    fields = {key: value for key, value in dict(subject=args.subject, location=args.location, body=args.body,
+              is_online_meeting=args.teams).items() if value is not None}
+    if (args.start is None) != (args.end is None):
+        raise CliError("Provide both --start and --end when changing time.")
+    if args.start is not None:
+        start, end = _parse_local_datetimes(args)
+        if end <= start:
+            raise CliError("The end time must be later than the start time.")
+        fields.update(start_dt=outlook_datetime(start), end_dt=outlook_datetime(end))
     try:
-        with spinner(args, "Updating calendar event..."):
-            event = client.get_event(event_id)
-            client.update_event(
-                event_id,
-                subject=args.subject,
-                start_dt=start_local,
-                end_dt=end_local,
-                location=args.location,
-                body=args.body,
-                is_online_meeting=args.teams,
-            )
-        runtime.console.print(f"[green]Updated event:[/] {event.get('Subject', event_id)}")
-    except OutlookAPIError as e:
-        raise CliError(f"[red]Failed to update event: {e}[/]") from e
-    finally:
-        client.close()
+        edits = attendee_changes(args.add_attendee, args.remove_attendee)
+        if not fields and not edits:
+            raise ValueError("Supply at least one event field or attendee change.")
+        client = runtime.get_client()
+        try:
+            event_id = _resolve_cal_id(client, args.event_id)
+            with spinner(args, "Checking calendar update..."):
+                result = change_event(client, event_id, fields, edits, confirm=args.yes,
+                                      allow_series=args.allow_series, expected_change_key=args.expected_change_key)
+        finally:
+            client.close()
+    except (OutlookAPIError, ValueError) as error:
+        raise CliError(str(error)) from error
+    result['event'] = _event_summary(result['event'])
+    if args.json:
+        runtime.print_json(result)
+    else:
+        _print_update(result)
 
 
 def cmd_cal_delete(args: argparse.Namespace) -> None:
@@ -668,6 +680,14 @@ def _register_cmd_cal_update_cmd(cal_sub) -> None:
     cmd_cal_update_cmd.add_argument("--end", help="New end time")
     cmd_cal_update_cmd.add_argument("--location", help="New location, use empty string to clear")
     cmd_cal_update_cmd.add_argument("--body", help="New event body, use empty string to clear")
+    cmd_cal_update_cmd.add_argument("--add-attendee", action="append", metavar="[TYPE:]EMAIL",
+                                    help="Add an attendee (required by default, optional:EMAIL for optional). Repeat this flag.")
+    cmd_cal_update_cmd.add_argument("--remove-attendee", action="append", metavar="EMAIL",
+                                    help="Remove an attendee by email. Repeat this flag.")
+    cmd_cal_update_cmd.add_argument("--yes", action="store_true", help="Confirm the update and attendee notifications")
+    cmd_cal_update_cmd.add_argument("--allow-series", action="store_true", help="Permit an update to the whole series")
+    cmd_cal_update_cmd.add_argument("--expected-change-key", help="Refuse an event that changed after the preview")
+    add_output_args(cmd_cal_update_cmd)
     cmd_cal_update_group = cmd_cal_update_cmd.add_mutually_exclusive_group()
     cmd_cal_update_group.add_argument(
         "--teams",

@@ -218,8 +218,11 @@ outlook-cli cal create "Subject" "2026-06-01 14:00" "2026-06-01 14:30" \
 outlook-cli cal update 1 --start "2026-06-01 15:00" --end "2026-06-01 15:30"
 outlook-cli cal update 1 --teams
 outlook-cli cal update 1 --no-teams
+outlook-cli cal update 1 --add-attendee optional:guest@example.com --remove-attendee previous@example.com
 outlook-cli cal delete 1
 ```
+
+`cal update` and `cal_update` preview changes and expected recipients. Confirm with `--yes` or `confirm=true` only after Ross approves. Use a bare email or `optional:email` for each addition. A bare email adds a required attendee. A single update can change the time and the attendees. Use `--allow-series` or `allow_series=true` only for an approved whole-series change.
 
 Invitation responses:
 
